@@ -7,30 +7,11 @@ import {
   type TokenizerInfo,
   type TokenizerListItem,
 } from "@/api/training";
+import Histogram from "@/components/charts/Histogram";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTrainingStore } from "@/stores/training";
 import { useEffect, useState } from "react";
-
-/** 长度分布直方图(纯 div 柱状) */
-function LengthHistogram({ data }: { data: Record<string, number> }) {
-  const entries = Object.entries(data)
-    .map(([k, v]) => [Number(k), v] as const)
-    .sort((a, b) => a[0] - b[0]);
-  const max = Math.max(...entries.map(([, v]) => v), 1);
-  return (
-    <div className="flex h-16 items-end gap-px">
-      {entries.map(([len, count]) => (
-        <div
-          key={len}
-          className="w-3 shrink-0 rounded-t-sm bg-primary/70"
-          style={{ height: `${Math.max((count / max) * 100, 4)}%` }}
-          title={`长度 ${len}: ${count} 条`}
-        />
-      ))}
-    </div>
-  );
-}
 
 function StatsView({ info }: { info: TokenizerInfo }) {
   const s = info.stats;
@@ -49,7 +30,10 @@ function StatsView({ info }: { info: TokenizerInfo }) {
       </div>
       <div>
         <div className="mb-1 text-xs text-muted-foreground">长度分布(含 bos/eos)</div>
-        <LengthHistogram data={s.length_histogram} />
+        <Histogram
+          data={Object.entries(s.length_histogram).map(([k, v]) => [Number(k), v] as const)}
+          formatTip={(len, count) => `长度 ${len}: ${count} 条`}
+        />
       </div>
       <div>
         <div className="mb-1 text-xs text-muted-foreground">

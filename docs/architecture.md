@@ -55,6 +55,7 @@ web/               # React 前端
   src/api/         # axios 实例 + 各域请求函数(业务代码不直接碰 axios)
   src/components/ui/       # shadcn 组件源码
   src/components/layout/   # 应用布局(侧栏/顶栏)
+  src/components/charts/   # d3 图表组件(d3 管计算,React 管渲染)
   src/lib/         # cn() 等工具
   src/pages/       # 页面
   src/stores/      # zustand stores
