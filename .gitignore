@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node
+node_modules/
+web/dist/
+
+# 用户数据与运行时
+data/
+runtime/
+
+# 原始语料
+dataset/
