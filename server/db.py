@@ -105,7 +105,12 @@ SCHEMA_V3 = """
 ALTER TABLE generations ADD COLUMN batch TEXT NOT NULL DEFAULT '';
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3]
+# v4:images 记录 cleaned 标记(通过全规则自动清洗,之后跳过不再检测)
+SCHEMA_V4 = """
+ALTER TABLE images ADD COLUMN cleaned INTEGER NOT NULL DEFAULT 0;
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]
 
 
 @contextmanager

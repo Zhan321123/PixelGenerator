@@ -63,12 +63,9 @@ export const renameItem = (setId: number, ref: string, name: string) =>
 export const removeItem = (setId: number, ref: string) =>
   api.delete(`/image-sets/${setId}/items/${encodeURIComponent(ref)}`);
 
-export const cleanSet = (setId: number, rules: string[], nameKeywords: string[]) =>
+export const cleanSet = (setId: number, rules: string[]) =>
   api
-    .post<{ task_id: string }>(`/image-sets/${setId}/clean`, {
-      rules,
-      name_keywords: nameKeywords,
-    })
+    .post<{ task_id: string }>(`/image-sets/${setId}/clean`, { rules })
     .then((r) => r.data);
 
 export const gcImages = () => api.post<{ task_id: string }>("/image-sets/gc").then((r) => r.data);

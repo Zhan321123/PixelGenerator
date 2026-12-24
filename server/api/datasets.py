@@ -92,7 +92,6 @@ def remove_item(set_id: int, ref: str) -> None:
 
 class CleanBody(BaseModel):
     rules: list[str] | None = None
-    name_keywords: list[str] | None = None
 
 
 @router.post("/{set_id}/clean", status_code=202)
@@ -106,8 +105,6 @@ def clean(set_id: int, body: CleanBody, request: Request) -> dict:
     task = request.app.state.task_runner.submit(
         "clean",
         f"清洗「{st['name']}」",
-        lambda u, _c: cleaning.clean_set(
-            INDEX_DB, IMAGES_DIR, set_id, body.rules, body.name_keywords, update=u
-        ),
+        lambda u, _c: cleaning.clean_set(INDEX_DB, IMAGES_DIR, set_id, body.rules, update=u),
     )
     return {"task_id": task.id}

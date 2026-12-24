@@ -1,4 +1,4 @@
-"""自动清洗:六条规则逐一验证 + 脏透明修复产新图。"""
+"""自动清洗:五条规则逐一验证 + 脏透明修复产新图 + cleaned 标记。"""
 import numpy as np
 import pytest
 
@@ -19,28 +19,24 @@ def _clean(db_path, images_dir, set_id, **kw) -> dict:
     return cleaning.clean_set(db_path, images_dir, set_id, **kw)
 
 
+def _ok_png() -> bytes:
+    """能通过全部规则的图:方形、非纯灰、非纯色、无脏透明。"""
+    img = rgba_image((200, 100, 50, 255))
+    img[0, 0] = [10, 200, 30, 255]  # 第二个非灰颜色,打破纯色
+    return make_png(img)
+
+
+def _cleaned(db_path, ref: str) -> int:
+    with connect(db_path) as conn:
+        return conn.execute("SELECT cleaned FROM images WHERE ref=?", (ref,)).fetchone()["cleaned"]
+
+
 def test_rule_mode(db_path, images_dir):
     sid = _import(db_path, images_dir, "gray.png",
                   make_png(np.zeros((16, 16), dtype=np.uint8), "L"))
     report = _clean(db_path, images_dir, sid)
     assert report["mode"] == 1
     assert sets.list_items(db_path, sid, 0, 50)["total"] == 0
-
-
-def test_rule_name_and_empty_name_skipped(db_path, images_dir):
-    sid = _import(db_path, images_dir, "sword_overlay.png",
-                  make_png(rgba_image((9, 9, 9, 255))))
-    report = _clean(db_path, images_dir, sid, rules=["name"])
-    assert report["name"] == 1
-
-    # 空名不参与名称搜索
-    sid2 = sets.create_set(db_path, "空名集")["id"]
-    sets.import_batch(db_path, images_dir, ALL_SET_NAME, sid2,
-                      [("ok.png", make_png(rgba_image((8, 8, 8, 255))))])
-    ref = sets.list_items(db_path, sid2, 0, 50)["items"][0]["ref"]
-    sets.rename_item(db_path, sid2, ref, "")
-    report2 = _clean(db_path, images_dir, sid2, rules=["name"])
-    assert report2["name"] == 0
 
 
 def test_rule_shape(db_path, images_dir):
@@ -110,3 +106,35 @@ def test_unknown_rule_rejected(db_path, images_dir):
     s = sets.create_set(db_path, "x")
     with pytest.raises(ValueError):
         _clean(db_path, images_dir, s["id"], rules=["nope"])
+
+
+def test_full_clean_marks_and_skips(db_path, images_dir):
+    sid = _import(db_path, images_dir, "ok.png", _ok_png())
+    ref = sets.list_items(db_path, sid, 0, 50)["items"][0]["ref"]
+
+    report = _clean(db_path, images_dir, sid)
+    assert report["skipped"] == 0
+    assert _cleaned(db_path, ref) == 1
+
+    # 二次清洗:已打标直接跳过,且不再触发任何规则
+    report2 = _clean(db_path, images_dir, sid)
+    assert report2["skipped"] == 1
+    assert all(report2[r] == 0 for r in cleaning.RULES)
+
+
+def test_partial_clean_not_marked(db_path, images_dir):
+    sid = _import(db_path, images_dir, "ok.png", _ok_png())
+    ref = sets.list_items(db_path, sid, 0, 50)["items"][0]["ref"]
+    _clean(db_path, images_dir, sid, rules=["gray", "solid"])
+    assert _cleaned(db_path, ref) == 0
+
+
+def test_dirty_fixed_image_marked_cleaned(db_path, images_dir):
+    pixels = rgba_image((10, 20, 30, 255))
+    pixels[0, 0] = [99, 99, 99, 0]      # 脏透明:A=0 但 RGB≠0
+    pixels[0, 1] = [200, 100, 50, 255]  # 第二个非灰颜色,避免被 gray/solid 先删
+    sid = _import(db_path, images_dir, "dirty.png", make_png(pixels))
+
+    _clean(db_path, images_dir, sid)  # 全规则
+    new_ref = sets.list_items(db_path, sid, 0, 50)["items"][0]["ref"]
+    assert _cleaned(db_path, new_ref) == 1  # 修复图天然干净,直接打标

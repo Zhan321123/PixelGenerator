@@ -11,14 +11,13 @@ import { useState } from "react";
 
 const RULES: { key: string; label: string; hint: string }[] = [
   { key: "mode", label: "非正常颜色模式", hint: "非 P/RGBA 的图" },
-  { key: "name", label: "名称关键词", hint: "overlay/slot/frame/template 等非拼接图,空名跳过" },
   { key: "shape", label: "非方形", hint: "保留方形与方形帧动态条(w, w*n)/(h*n, h)" },
   { key: "gray", label: "冒牌灰度图", hint: "彩色模式但画面纯灰" },
   { key: "solid", label: "纯色图", hint: "有效像素只有一种颜色(含全透明)" },
   { key: "dirty", label: "脏透明修复", hint: "A=0 但 RGB≠0,置零后生成新图,不动原图" },
 ];
 
-/** 自动清洗对话框:规则勾选 + 名称关键词 */
+/** 自动清洗对话框:规则勾选 */
 export default function CleanDialog({
   setId,
   onClose,
@@ -27,7 +26,6 @@ export default function CleanDialog({
   onClose: () => void;
 }) {
   const [active, setActive] = useState<string[]>(RULES.map((r) => r.key));
-  const [keywords, setKeywords] = useState("overlay, slot, frame, template");
   const [submitting, setSubmitting] = useState(false);
 
   const toggle = (key: string) =>
@@ -36,11 +34,7 @@ export default function CleanDialog({
   const submit = async () => {
     setSubmitting(true);
     try {
-      await cleanSet(
-        setId,
-        active,
-        keywords.split(/[,，]/).map((s) => s.trim()).filter(Boolean)
-      );
+      await cleanSet(setId, active);
       onClose();
     } finally {
       setSubmitting(false);
@@ -56,7 +50,7 @@ export default function CleanDialog({
         <CardHeader>
           <CardTitle className="text-base">自动清洗</CardTitle>
           <CardDescription>
-            删除类规则只删索引;脏透明修复生成新图。均不改动原始文件。
+            删除类规则只删索引;脏透明修复生成新图。通过全规则清洗的图下次自动跳过。
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3 pb-6">
@@ -74,14 +68,6 @@ export default function CleanDialog({
               </span>
             </label>
           ))}
-          {active.includes("name") && (
-            <input
-              className="h-8 rounded-md border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-ring"
-              value={keywords}
-              onChange={(e) => setKeywords(e.target.value)}
-              placeholder="关键词,逗号分隔"
-            />
-          )}
         </CardContent>
         <CardFooterButtons onCancel={onClose} onSubmit={submit} submitting={submitting} activeCount={active.length} />
       </Card>
