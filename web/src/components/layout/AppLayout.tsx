@@ -1,6 +1,8 @@
 import { Badge } from "@/components/ui/badge";
+import TasksBar from "@/components/layout/TasksBar";
 import { cn } from "@/lib/utils";
 import { useBackendStore } from "@/stores/backend";
+import { useTasksStore } from "@/stores/tasks";
 import { Database, FlaskConical, Loader2, Sparkles, Wifi, WifiOff } from "lucide-react";
 import { useEffect } from "react";
 import { NavLink, Outlet } from "react-router-dom";
@@ -19,12 +21,25 @@ const STATUS_META = {
 
 export default function AppLayout() {
   const { status, check } = useBackendStore();
+  const connectTasks = useTasksStore((s) => s.connect);
 
   useEffect(() => {
     check();
+    connectTasks();
     const timer = setInterval(check, 5000);
     return () => clearInterval(timer);
-  }, [check]);
+  }, [check, connectTasks]);
+
+  // 全局拦截拖拽默认行为,防窗口/浏览器导航到图片(导入区自行处理 drop)
+  useEffect(() => {
+    const prevent = (e: DragEvent) => e.preventDefault();
+    window.addEventListener("dragover", prevent);
+    window.addEventListener("drop", prevent);
+    return () => {
+      window.removeEventListener("dragover", prevent);
+      window.removeEventListener("drop", prevent);
+    };
+  }, []);
 
   const { text, variant, Icon } = STATUS_META[status];
 
@@ -65,6 +80,7 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
+      <TasksBar />
     </div>
   );
 }

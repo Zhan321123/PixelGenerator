@@ -1,10 +1,48 @@
-from fastapi import APIRouter, WebSocket
+"""WebSocket 集线器:/ws/tasks 推送任务进度。连接即收全量快照,之后收增量。"""
+import asyncio
+import json
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 router = APIRouter()
 
+_conns: set[WebSocket] = set()
+_loop: asyncio.AbstractEventLoop | None = None
 
-@router.websocket("/ws/training")
-async def training_progress(ws: WebSocket) -> None:
+
+def set_loop(loop: asyncio.AbstractEventLoop) -> None:
+    global _loop
+    _loop = loop
+
+
+def broadcast_sync(payload: dict) -> None:
+    """从任意线程广播(任务运行器在线程池里)。"""
+    if _loop and _conns:
+        asyncio.run_coroutine_threadsafe(_broadcast(payload), _loop)
+
+
+async def _broadcast(payload: dict) -> None:
+    msg = json.dumps(payload, ensure_ascii=False)
+    dead = []
+    for ws in list(_conns):
+        try:
+            await ws.send_text(msg)
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        _conns.discard(ws)
+
+
+@router.websocket("/ws/tasks")
+async def tasks_ws(ws: WebSocket) -> None:
     await ws.accept()
-    # TODO: 推送训练进度与日志
-    await ws.close()
+    _conns.add(ws)
+    try:
+        snapshot = {"type": "snapshot", "tasks": ws.app.state.task_runner.list()}
+        await ws.send_text(json.dumps(snapshot, ensure_ascii=False))
+        while True:  # 客户端只收不发;receive 用于检测断开
+            await ws.receive_text()
+    except WebSocketDisconnect:
+        pass
+    finally:
+        _conns.discard(ws)

@@ -21,14 +21,15 @@ shadcn/ui 组件是复制进仓库的源码(`web/src/components/ui/`),新增组�
 | WebSocket `/ws/*` | 训练进度/日志推送 |
 | js_api 桥 | 备用通道(原生对话框/拖拽均已改用纯 web 方案) |
 
-主干是端口通信,浏览器模式与窗口模式零代码差异。图片网格走 HTTP(缩略图预生成 + 虚拟滚动 + 缓存头)。
+主干是端口通信,浏览器模式与窗口模式零代码差异。图片网格走 HTTP(内容寻址原图 + 永久缓存头;像素画文件小,无需缩略图;虚拟滚动后续)。
 
 ## 模型方案
 
-- 像素空间 DiT,16×16(语料原生分辨率),免 VAE
-- 自训 BPE tokenizer + 小型文本编码器,与 DiT 联合训练;提示词为英文短语
+- 像素空间 DiT,像素直出免 VAE;目标函数 Rectified Flow(v 预测 + logit-normal(0,1) t 采样 + 按 token 数自动 shift),Euler 采样
+- 现代 block:RMSNorm + QK-Norm + 2D 轴 RoPE + SwiGLU;adaLN-Zero 仅注入 t;SDPA(flash)注意力;文本 token 与图像 patch token 单流拼接(in-context),CFG 用可学 null 文本序列
+- 自训 BPE tokenizer + 小型双向文本编码器(RoPE-1D),与 DiT 联合训练;提示词为英文短语
 - 参数预算 100~300M;组合泛化取决于语料覆盖度,标注质量是胜负手
-- img_size 配置化(16/32/64 不写死):与 patch_size 派生 num_patches,尺寸相关仅 PatchEmbed / pos_embed / unpatchify 三处;一个 run 绑一种尺寸;ckpt 自描述带 img_size
+- img_size 配置化(16/32/64 不写死):RoPE 无位置参数,尺寸相关仅 PatchEmbed / unpatchify 两处;一个 run 绑一种尺寸;ckpt 自描述带 img_size
 
 ## 功能域
 
@@ -85,3 +86,4 @@ start.bat          # 窗口模式(需先构建前端)
 - 导入即上传(2026-12-24,推翻 23 日的"禁止上传式导入"):导入图为 KB 级 PNG,端口分批传输耗时无感;入库走像素哈希内容寻址的复制存储(data/images/),重名/空名/重复图天然解决,原图可删。选目录用 `<input webkitdirectory>`,拖拽用 `webkitGetAsEntry()` 遍历,浏览器/窗口零差异;目录浏览 API、pywebview 原生对话框、拖拽私有通道(pywebviewFullPath)全部砍掉。仅预置语料(dataset/)保持原地只读索引
 - 微调不做单独模块:换数据集快照 + 低 lr 的断点分叉;精选集 ≥ 几万张防过拟合(2026-12-23)
 - 分辨率配置化:img_size 入模型配置,一个 run 绑一种尺寸;32/64 数据靠导入管线(2026-12-23)
+- 模型层现代化(2026-12-24,调研后用户拍板):目标函数 DDPM(ADM/learn_sigma)→ Rectified Flow,固定参数"训练时timestep"随之移除;文本条件 adaLN-only(池化单向量)→ 文本 token 与图像 token 单流拼接;位置编码冻结 sincos → 2D 轴 RoPE;LayerNorm → RMSNorm + QK-Norm;MLP GELU → SwiGLU;优化器 AdamW 默认 + Muon 可选;训练必带 grad clip / warmup+cosine / foreach EMA(decay warmup);参考项目 diffusion/(ADM)整体弃用。不做:REPA(DINOv2 对 16×16 无意义)、token 路由、蒸馏少步

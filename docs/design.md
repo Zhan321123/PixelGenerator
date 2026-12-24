@@ -3,6 +3,7 @@
 - 图片集管理，分开管理
   - 导入
     - 选择文件夹(`<input webkitdirectory>`)或拖拽文件夹(`webkitGetAsEntry` 遍历),递归收集,仅要png
+    - 名称去掉非英文+空格，连续空格缩成一个，大写转消息
     - 端口分批上传(每批几百张,带进度),后端流式落盘
     - 复制入库:像素哈希内容寻址存储,可以重名、空名;预置语料(dataset/)原地只读,不走此路径
     - 页面全局拦截 dragover/drop,防窗口/浏览器导航到图片
@@ -41,7 +42,6 @@
   - 固定参数：固定参数在开始训练后锁定不可修改，且落地
     - 归一化mean/std
     - tokenizer
-    - 训练时timestep
     - outputSize(16n)
     - patchSize
     - hiddenSize
@@ -49,13 +49,15 @@
     - mlpRatio
     - dropoutProb
     - depth
+    - (目标函数固定 Rectified Flow：t采样固定 logit-normal(0,1) + 按outputSize自动shift，无离散timestep参数)
   - 临时参数：临时参数训练时不可修改
     - numEpoch
     - batchSize
     - numWorker
     - lr
-    - 优化器
+    - 优化器(adamw/muon)
     - emaDecay(权重滑动平均)
+    - saveEvery(断点保存间隔步数)
     - ckpt：只能选固定参数一致、tokenizer一致的模型，包括其他训练集的模型
     - 自动缩放：如果outputSize=32，但imgSize=16的临近缩放为32，>outputSize、isNotSquare、outputSize%imgSize!=0的跳过，并计数
     - 中间端点保存批次：每训练几批次，就保存一个中间断点，既可以断后续练，又可以选择一个最好的结果；每次保存断点顺便都会根据特定词生成一批结果；断点同时保存原始权重与EMA权重，续训用原始、出图用EMA
@@ -65,7 +67,7 @@
 - 生成
   - 先选择模型，选择有模型的训练集，再从中选择模型
   - 生成图不进图片集，真删除
-  - 参数：cfgScale、prompts（一批次多个词汇）、数量（每个词汇生成几次）、生成时timestep
+  - 参数：cfgScale、prompts（一批次多个词汇）、数量（每个词汇生成几次）、采样步数numSteps(Euler)
   - 结果需要截断0-255
 
 - 后期调整，对生成的结果进行像素调整（不做，占位）

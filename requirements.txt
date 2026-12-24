@@ -3,4 +3,6 @@ uvicorn[standard]>=0.29
 pywebview>=5.1
 pillow>=10
 numpy>=1.26
+python-multipart>=0.0.9  # 导入图片的 multipart 上传
+tokenizers>=0.20,<1.0  # BPE 分词器训练;1.0 为不兼容的新 API,锁经典 API
 # torch 由 install.bat 从 PyTorch 官方 CUDA 源单独安装
