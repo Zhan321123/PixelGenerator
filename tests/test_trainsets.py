@@ -90,3 +90,29 @@ def test_gc_respects_training_set_reference(db_path, images_dir, two_image_sets)
         img_sets.remove_item(db_path, sa, item["ref"])
     report = img_sets.gc(db_path, images_dir)
     assert report["removed"] == 0
+
+
+def test_source_sets_snapshot(db_path, two_image_sets):
+    """来源名称:创建写入、合并补充去重、复制带走。"""
+    sa, sb = two_image_sets
+    ts = trainsets.create_set(db_path, "训练集", [sa])
+    assert trainsets.get_set(db_path, ts["id"])["source_sets"] == ["集A"]
+    trainsets.merge_image_sets(db_path, ts["id"], [sb, sa])
+    assert trainsets.get_set(db_path, ts["id"])["source_sets"] == ["集A", "集B"]
+    copied = trainsets.copy_set(db_path, ts["id"], "副本")
+    assert trainsets.get_set(db_path, copied["id"])["source_sets"] == ["集A", "集B"]
+
+
+def test_sample_items(db_path, two_image_sets):
+    sa, _ = two_image_sets
+    ts = trainsets.create_set(db_path, "训练集", [sa])
+    sample = trainsets.sample_items(db_path, ts["id"], 5)
+    assert len(sample) == 2  # 集A 仅 2 张
+    assert all("ref" in s and "name" in s for s in sample)
+
+
+def test_detail_counts(db_path, two_image_sets):
+    sa, _ = two_image_sets
+    ts = trainsets.create_set(db_path, "训练集", [sa])
+    detail = trainsets.get_set(db_path, ts["id"])
+    assert detail["model_count"] == 0 and detail["ckpt_count"] == 0

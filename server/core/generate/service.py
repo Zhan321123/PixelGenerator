@@ -118,6 +118,21 @@ def list_history(db_path: Path, limit: int = 200) -> list[dict]:
     return out
 
 
+def list_for_set(db_path: Path, set_id: int, limit: int) -> list[dict]:
+    """训练集概览用:该集所有模型断点产出的最近生成图。"""
+    with connect(db_path) as conn:
+        rows = conn.execute(
+            """SELECT g.id, g.prompt, g.created_at, c.step, m.name AS model_name
+               FROM generations g
+               JOIN checkpoints c ON c.id = g.checkpoint_id
+               JOIN models m ON m.id = c.model_id
+               WHERE m.training_set_id=?
+               ORDER BY g.id DESC LIMIT ?""",
+            (set_id, limit),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 def delete_generation(db_path: Path, gen_id: int) -> None:
     """真删除:文件 + 行;批目录空则一并移除。"""
     with connect(db_path) as conn:

@@ -1,28 +1,24 @@
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import ItemsPanel from "@/components/training/ItemsPanel";
-import ModelsPanel from "@/components/training/ModelsPanel";
-import { MergeSetsDialog } from "@/components/training/SetDialogs";
-import TokenizerCard from "@/components/training/TokenizerCard";
+import ModelsTab from "@/components/training/ModelsTab";
+import OverviewTab from "@/components/training/OverviewTab";
+import TokenizerTab from "@/components/training/TokenizerTab";
 import TrainingSetList from "@/components/training/TrainingSetList";
+import { Badge } from "@/components/ui/badge";
 import { useTaskDone } from "@/hooks/useTaskDone";
 import { useModelsStore } from "@/stores/models";
 import { useTrainingStore } from "@/stores/training";
-import { Copy, FolderPlus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+const TABS = [
+  { key: "overview", label: "概览" },
+  { key: "tokenizer", label: "分词器" },
+  { key: "models", label: "模型" },
+] as const;
+
+type TabKey = (typeof TABS)[number]["key"];
+
 export default function TrainingPage() {
-  const {
-    sets,
-    detail,
-    loadSets,
-    reloadDetail,
-    reloadItems,
-    copy,
-    removeSet,
-    merge,
-  } = useTrainingStore();
-  const [mergeOpen, setMergeOpen] = useState(false);
+  const { sets, detail, loadSets, reloadDetail } = useTrainingStore();
+  const [tab, setTab] = useState<TabKey>("overview");
 
   useEffect(() => {
     loadSets();
@@ -42,54 +38,34 @@ export default function TrainingPage() {
   return (
     <div className="flex h-full gap-4">
       <TrainingSetList />
-      <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
+      <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden">
         {detail ? (
           <>
-            <div className="flex h-9 shrink-0 items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <h2 className="truncate text-lg font-semibold">{detail.name}</h2>
-                <span className="shrink-0 text-sm text-muted-foreground">
-                  {detail.count} 张
-                </span>
-                {detail.locked && <Badge variant="secondary">已锁定</Badge>}
-                {detail.tokenizer && <Badge variant="outline">分词器 #{detail.tokenizer.id}</Badge>}
-              </div>
-              <div className="flex shrink-0 gap-2">
-                {!detail.locked && (
-                  <Button variant="outline" size="sm" onClick={() => setMergeOpen(true)}>
-                    <FolderPlus className="size-4" />
-                    追加图片集
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const name = prompt("副本名称:", `${detail.name} 副本`);
-                    if (name?.trim()) copy(name.trim());
-                  }}
-                >
-                  <Copy className="size-4" />
-                  复制
-                </Button>
-                {!detail.locked && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      if (confirm(`删除训练集「${detail.name}」?仅删索引,图片保留。`)) removeSet();
-                    }}
-                  >
-                    <Trash2 className="size-4" />
-                    删除
-                  </Button>
-                )}
-              </div>
+            <div className="flex h-9 shrink-0 items-center gap-2">
+              <h2 className="truncate text-lg font-semibold">{detail.name}</h2>
+              <span className="shrink-0 text-sm text-muted-foreground">{detail.count} 张</span>
+              {detail.locked && <Badge variant="secondary">已锁定</Badge>}
+              {detail.tokenizer && <Badge variant="outline">分词器 #{detail.tokenizer.id}</Badge>}
             </div>
-            <TokenizerCard />
-            <ModelsPanel />
-            <div className="h-96 shrink-0">
-              <ItemsPanel />
+            <div className="flex shrink-0 gap-1 border-b">
+              {TABS.map((t) => (
+                <button
+                  key={t.key}
+                  className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${
+                    tab === t.key
+                      ? "border-primary font-medium text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground"
+                  }`}
+                  onClick={() => setTab(t.key)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              {tab === "overview" && <OverviewTab />}
+              {tab === "tokenizer" && <TokenizerTab />}
+              {tab === "models" && <ModelsTab />}
             </div>
           </>
         ) : (
@@ -98,7 +74,6 @@ export default function TrainingPage() {
           </div>
         )}
       </div>
-      {mergeOpen && <MergeSetsDialog onSubmit={merge} onClose={() => setMergeOpen(false)} />}
     </div>
   );
 }

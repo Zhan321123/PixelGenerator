@@ -88,3 +88,53 @@ def test_list_tokenizers(db_path, tmp_path, training_set):
     lst = tokenizer.list_tokenizers(db_path)
     assert len(lst) == 1
     assert lst[0]["training_set_name"] == "训练集"
+
+
+FIXED = dict(output_size=16, patch_size=2, hidden_size=64, num_heads=4,
+             mlp_ratio=2.0, dropout_prob=0.1, depth=2, text_depth=1)
+
+
+def test_retrain_replaces_and_deletes_old(db_path, tmp_path, training_set):
+    tok_dir = tmp_path / "tok"
+    old = tokenizer.train_for_set(db_path, tok_dir, training_set,
+                                  vocab_size=256, max_seq_len=6, min_frequency=1)
+    new = tokenizer.retrain_for_set(db_path, tok_dir, training_set,
+                                    vocab_size=256, max_seq_len=8, min_frequency=1)
+    detail = trainsets.get_set(db_path, training_set)
+    assert detail["tokenizer"]["id"] == new["tokenizer_id"]
+    assert detail["tokenizer"]["max_seq_len"] == 8
+    assert new["old_deleted"] is True
+    assert not (tok_dir / f"{old['tokenizer_id']}.json").exists()
+    with pytest.raises(tokenizer.TokenizerNotFoundError):
+        tokenizer.get_tokenizer(db_path, old["tokenizer_id"])
+
+
+def test_retrain_keeps_borrowed_old(db_path, tmp_path, training_set):
+    tok_dir = tmp_path / "tok"
+    old = tokenizer.train_for_set(db_path, tok_dir, training_set,
+                                  vocab_size=256, max_seq_len=6, min_frequency=1)
+    copied = trainsets.copy_set(db_path, training_set, "借用者")
+    tokenizer.adopt_tokenizer(db_path, copied["id"], old["tokenizer_id"])
+    new = tokenizer.retrain_for_set(db_path, tok_dir, training_set,
+                                    vocab_size=256, max_seq_len=6, min_frequency=1)
+    assert new["old_deleted"] is False
+    assert (tok_dir / f"{old['tokenizer_id']}.json").exists()
+    # 借用者仍绑定旧分词器,不受影响
+    assert trainsets.get_set(db_path, copied["id"])["tokenizer"]["id"] == old["tokenizer_id"]
+
+
+def test_retrain_blocked_with_models(db_path, images_dir, tmp_path, training_set):
+    from server.core.training import models as msvc
+    tokenizer.train_for_set(db_path, tmp_path / "tok", training_set,
+                            vocab_size=256, max_seq_len=6, min_frequency=1)
+    msvc.create_model(db_path, images_dir, training_set_id=training_set,
+                      name="", fixed=dict(FIXED))
+    with pytest.raises(ValueError, match="模型"):
+        tokenizer.retrain_for_set(db_path, tmp_path / "tok", training_set,
+                                  vocab_size=256, max_seq_len=6, min_frequency=1)
+
+
+def test_retrain_requires_existing_tokenizer(db_path, tmp_path, training_set):
+    with pytest.raises(ValueError, match="尚无分词器"):
+        tokenizer.retrain_for_set(db_path, tmp_path / "tok", training_set,
+                                  vocab_size=256, max_seq_len=6, min_frequency=1)

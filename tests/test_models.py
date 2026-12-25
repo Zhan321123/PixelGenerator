@@ -123,3 +123,34 @@ def test_delete_model_removes_files(db_path, images_dir, tmp_path, locked_set):
     assert not (ckpts_dir / str(m["id"])).exists()
     with pytest.raises(svc.ModelNotFoundError):
         svc.get_model(db_path, m["id"])
+
+
+def test_storage_bytes(db_path, images_dir, tmp_path, locked_set):
+    m = svc.create_model(db_path, images_dir, training_set_id=locked_set["set_id"],
+                         name="", fixed=dict(FIXED))
+    assert svc.storage_bytes(tmp_path / "ckpts", m["id"]) == 0
+    _fake_ckpt(db_path, tmp_path, m["id"])
+    assert svc.storage_bytes(tmp_path / "ckpts", m["id"]) == 4  # b"fake"
+
+
+def test_delete_checkpoint_cascades_generations(db_path, images_dir, tmp_path, locked_set):
+    m = svc.create_model(db_path, images_dir, training_set_id=locked_set["set_id"],
+                         name="", fixed=dict(FIXED))
+    ckpt_id = _fake_ckpt(db_path, tmp_path, m["id"])
+    gen_dir = tmp_path / "outputs" / "gen_test"
+    gen_dir.mkdir(parents=True)
+    gen_file = gen_dir / "000_x.png"
+    gen_file.write_bytes(b"png")
+    with connect(db_path) as conn:
+        conn.execute(
+            "INSERT INTO generations(checkpoint_id, prompt, params_json, path, batch, created_at)"
+            " VALUES (?,?,?,?,?,?)",
+            (ckpt_id, "p", "{}", str(gen_file), "gen_test", "2026-01-01T00:00:00+00:00"))
+    svc.delete_checkpoint(db_path, tmp_path / "ckpts", m["id"], ckpt_id)
+    assert not gen_file.exists()  # 生成图真删除
+    assert not gen_dir.exists()   # 空批目录一并移除
+    with connect(db_path) as conn:
+        assert conn.execute("SELECT COUNT(*) AS c FROM generations").fetchone()["c"] == 0
+        assert conn.execute("SELECT COUNT(*) AS c FROM checkpoints").fetchone()["c"] == 0
+    with pytest.raises(svc.CheckpointNotFoundError):
+        svc.delete_checkpoint(db_path, tmp_path / "ckpts", m["id"], ckpt_id)

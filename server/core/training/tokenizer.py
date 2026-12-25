@@ -128,6 +128,82 @@ def _require_trainable(conn: sqlite3.Connection, set_id: int) -> sqlite3.Row:
     return row
 
 
+def retrain_for_set(
+    db_path: Path,
+    tokenizers_dir: Path,
+    set_id: int,
+    vocab_size: int,
+    max_seq_len: int,
+    min_frequency: int,
+    update=None,
+) -> dict:
+    """重训分词器:成功后才替换并清理旧分词器,失败则旧分词器原样保留。
+
+    - 已有模型的训练集禁止重训(模型固定参数绑死旧分词器)
+    - 旧分词器仅当本集自建且无其他训练集借用时删除;被他集借用的保留
+    """
+    with connect(db_path) as conn:
+        row = _require_retrainable(conn, set_id)
+        old_id = row["tokenizer_id"]
+        names = [r["name"] for r in conn.execute(
+            "SELECT name FROM training_set_items WHERE training_set_id=?", (set_id,)
+        ).fetchall()]
+    if not names:
+        raise ValueError("训练集为空,无法重训分词器")
+
+    if update:
+        update(0, 3, f"BPE 重训中({len(names)} 条语料)")
+    tok, stats = _train(names, vocab_size, max_seq_len, min_frequency)
+    if update:
+        update(2, 3, "写入分词器产物")
+
+    tokenizers_dir.mkdir(parents=True, exist_ok=True)
+    old_path = None
+    with connect(db_path) as conn:
+        row = _require_retrainable(conn, set_id)  # 训练期间状态可能变化,落库前复查
+        cur = conn.execute(
+            """INSERT INTO tokenizers(training_set_id, path, vocab_size, max_seq_len, min_frequency,
+                                      stats_json, created_at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (set_id, "", stats["vocab_size"], max_seq_len, min_frequency,
+             json.dumps(stats, ensure_ascii=False), _now()),
+        )
+        new_id = cur.lastrowid
+        path = tokenizers_dir / f"{new_id}.json"
+        tok.save(str(path))  # 失败则整个事务回滚,旧分词器不受影响
+        conn.execute("UPDATE tokenizers SET path=? WHERE id=?", (str(path), new_id))
+        conn.execute(
+            "UPDATE training_sets SET tokenizer_id=? WHERE id=?", (new_id, set_id)
+        )
+        old = conn.execute("SELECT * FROM tokenizers WHERE id=?", (old_id,)).fetchone()
+        borrowed = conn.execute(
+            "SELECT 1 FROM training_sets WHERE tokenizer_id=? AND id != ?", (old_id, set_id)
+        ).fetchone()
+        if old is not None and old["training_set_id"] == set_id and borrowed is None:
+            conn.execute("DELETE FROM tokenizers WHERE id=?", (old_id,))
+            old_path = old["path"]
+    if old_path:  # 行已删,再清文件;文件残留无害,库引用一致优先
+        Path(old_path).unlink(missing_ok=True)
+    if update:
+        update(3, 3, "完成")
+    stats["tokenizer_id"] = new_id
+    stats["old_deleted"] = old_path is not None
+    return stats
+
+
+def _require_retrainable(conn: sqlite3.Connection, set_id: int) -> sqlite3.Row:
+    row = conn.execute("SELECT * FROM training_sets WHERE id=?", (set_id,)).fetchone()
+    if row is None:
+        raise ValueError(f"训练集不存在: {set_id}")
+    if row["tokenizer_id"] is None:
+        raise ValueError("训练集尚无分词器,请直接训练")
+    if conn.execute(
+        "SELECT 1 FROM models WHERE training_set_id=? LIMIT 1", (set_id,)
+    ).fetchone():
+        raise ValueError("训练集已有模型,重训会使模型失效,不可重训分词器")
+    return row
+
+
 def adopt_tokenizer(db_path: Path, set_id: int, tokenizer_id: int) -> None:
     """借用其他训练集的分词器;借用同样导致锁定。"""
     with connect(db_path) as conn:

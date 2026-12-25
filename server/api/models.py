@@ -78,7 +78,9 @@ def list_models(training_set_id: int) -> list[dict]:
 
 @router.get("/{model_id}")
 def get_model(model_id: int) -> dict:
-    return _get_or_404(model_id)
+    d = _get_or_404(model_id)
+    d["storage_bytes"] = svc.storage_bytes(CHECKPOINTS_DIR, model_id)
+    return d
 
 
 @router.delete("/{model_id}", status_code=204)
@@ -139,6 +141,17 @@ def stop_train(model_id: int, request: Request) -> dict:
 def list_checkpoints(model_id: int) -> list[dict]:
     _get_or_404(model_id)
     return svc.list_checkpoints(INDEX_DB, CHECKPOINTS_DIR, model_id)
+
+
+@router.delete("/{model_id}/checkpoints/{ckpt_id}", status_code=204)
+def delete_checkpoint(model_id: int, ckpt_id: int, request: Request) -> None:
+    _get_or_404(model_id)
+    if request.app.state.task_runner.find_running("train", model_id=model_id):
+        raise HTTPException(409, "模型正在训练,先停止再删断点")
+    try:
+        svc.delete_checkpoint(INDEX_DB, CHECKPOINTS_DIR, model_id, ckpt_id)
+    except svc.CheckpointNotFoundError as e:
+        raise HTTPException(404, str(e)) from e
 
 
 @router.get("/{model_id}/checkpoints/{ckpt_id}/sample")

@@ -110,7 +110,12 @@ SCHEMA_V4 = """
 ALTER TABLE images ADD COLUMN cleaned INTEGER NOT NULL DEFAULT 0;
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4]
+# v5:training_sets 记录来源图片集名称(JSON 数组,创建/合并时快照,不索引不联动)
+SCHEMA_V5 = """
+ALTER TABLE training_sets ADD COLUMN source_sets TEXT NOT NULL DEFAULT '[]';
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]
 
 
 @contextmanager

@@ -14,6 +14,8 @@ interface LineChartProps<T> {
   label: string;
   format: (v: number) => string;
   color?: string;
+  /** 纵轴对数刻度(仅适用于正值序列,如 loss/lr) */
+  log?: boolean;
   /** 受控悬停索引(多图联动时与 onHoverChange 一起传);不传则内部自管 */
   hoverIndex?: number | null;
   onHoverChange?: (i: number | null) => void;
@@ -26,6 +28,7 @@ export default function LineChart<T>({
   label,
   format,
   color = "var(--color-primary)",
+  log = false,
   hoverIndex,
   onHoverChange,
 }: LineChartProps<T>) {
@@ -33,9 +36,13 @@ export default function LineChart<T>({
   const hover = hoverIndex === undefined ? inner : hoverIndex;
   const setHover = onHoverChange ?? setInner;
 
-  const { xs, ys, path, grids } = useMemo(() => {
+  const { xs, ys, ty, path, grids, inv } = useMemo(() => {
+    // log:在 log10 变换域建线性刻度,网格线落在等比位置
+    const t = log ? Math.log10 : (v: number) => v;
+    const inv = log ? (v: number) => 10 ** v : (v: number) => v;
+    const ty = (d: T) => t(Math.max(y(d), 1e-12));
     const xExtent = extent(data, x) as [number, number];
-    let [yMin, yMax] = extent(data, y) as [number, number];
+    let [yMin, yMax] = extent(data, ty) as [number, number];
     if (yMin === yMax) {
       yMin -= 1e-6;
       yMax += 1e-6;
@@ -48,9 +55,9 @@ export default function LineChart<T>({
     const path =
       shapeLine<T>()
         .x((d) => xs(x(d)))
-        .y((d) => ys(y(d)))(data) ?? "";
-    return { xs, ys, path, grids: [yMin + pad, (yMin + yMax) / 2, yMax - pad] };
-  }, [data, x, y]);
+        .y((d) => ys(ty(d)))(data) ?? "";
+    return { xs, ys, ty, inv, path, grids: [yMin + pad, (yMin + yMax) / 2, yMax - pad] };
+  }, [data, x, y, log]);
 
   const bisect = useMemo(() => bisector<T, number>(x).center, [x]);
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -67,24 +74,24 @@ export default function LineChart<T>({
       <text x={4} y={10} className="fill-muted-foreground" fontSize={10}>
         {hovered ? `${label} ${format(y(hovered))} @ ${x(hovered)}` : label}
       </text>
-      {grids.map((v, i) => (
+      {grids.map((g, i) => (
         <g key={i}>
           <line
             x1={LINE_PAD.left}
             x2={W - LINE_PAD.right}
-            y1={ys(v)}
-            y2={ys(v)}
+            y1={ys(g)}
+            y2={ys(g)}
             stroke="var(--color-border)"
             strokeWidth={0.5}
           />
           <text
             x={LINE_PAD.left - 4}
-            y={ys(v) + 3}
+            y={ys(g) + 3}
             textAnchor="end"
             fontSize={9}
             className="fill-muted-foreground"
           >
-            {format(v)}
+            {format(inv(g))}
           </text>
         </g>
       ))}
@@ -100,7 +107,7 @@ export default function LineChart<T>({
             strokeWidth={0.5}
             strokeDasharray="2 2"
           />
-          <circle cx={xs(x(hovered))} cy={ys(y(hovered))} r={3} fill={color} />
+          <circle cx={xs(x(hovered))} cy={ys(ty(hovered))} r={3} fill={color} />
         </g>
       )}
     </svg>

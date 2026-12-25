@@ -56,6 +56,7 @@ export interface ModelDetail {
   created_at: string;
   temp: Partial<TempParams> | null;
   fixed: FixedParams;
+  storage_bytes: number;
 }
 
 export interface CheckpointInfo {
@@ -121,6 +122,9 @@ export const stopTrain = (id: number) => api.post(`/models/${id}/stop`);
 
 export const listCheckpoints = (id: number) =>
   api.get<CheckpointInfo[]>(`/models/${id}/checkpoints`).then((r) => r.data);
+
+export const deleteCheckpoint = (modelId: number, ckptId: number) =>
+  api.delete(`/models/${modelId}/checkpoints/${ckptId}`);
 
 export const listMetrics = (id: number) =>
   api.get<MetricPoint[]>(`/models/${id}/metrics`).then((r) => r.data);

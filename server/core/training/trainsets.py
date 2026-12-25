@@ -2,7 +2,9 @@
 
 - 创建/合并即把图片集当下的 (image_ref, name) 复制进来,之后与图片集互不影响
 - 训练过 tokenizer 或模型后锁定,条目不可再增删改(保证训练产物可复现)
+- source_sets:来源图片集名称快照(创建写入、合并补充,仅作展示,不索引不联动)
 """
+import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,8 +46,17 @@ def get_set(db_path: Path, set_id: int) -> dict:
 def _detail(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     d = dict(row)
     d["locked"] = bool(d["locked"])
+    d["source_sets"] = json.loads(d["source_sets"])
     d["count"] = conn.execute(
         "SELECT COUNT(*) AS c FROM training_set_items WHERE training_set_id=?", (d["id"],)
+    ).fetchone()["c"]
+    d["model_count"] = conn.execute(
+        "SELECT COUNT(*) AS c FROM models WHERE training_set_id=?", (d["id"],)
+    ).fetchone()["c"]
+    d["ckpt_count"] = conn.execute(
+        """SELECT COUNT(*) AS c FROM checkpoints c
+           JOIN models m ON m.id = c.model_id WHERE m.training_set_id=?""",
+        (d["id"],),
     ).fetchone()["c"]
     tok = conn.execute(
         "SELECT id, vocab_size, max_seq_len, min_frequency, created_at FROM tokenizers WHERE id=?",
@@ -67,19 +78,27 @@ def list_sets(db_path: Path) -> list[dict]:
         return [{**dict(r), "locked": bool(r["locked"])} for r in rows]
 
 
+def _source_names(conn: sqlite3.Connection, image_set_ids: list[int]) -> list[str]:
+    """来源图片集名称快照;同时校验每个集可作为来源。"""
+    names = []
+    for sid in image_set_ids:
+        row = conn.execute(
+            "SELECT name FROM image_sets WHERE id=? AND kind != 'all'", (sid,)
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"图片集不存在或不可作为来源: {sid}")
+        names.append(row["name"])
+    return names
+
+
 def _copy_items_from_image_sets(
     conn: sqlite3.Connection, training_set_id: int, image_set_ids: list[int]
 ) -> tuple[int, int]:
     """按给定顺序合并多个图片集的索引;跨集重复图先到先得(保留先到的名字)。
-    返回 (新增数, 来源总条目数)。"""
+    返回 (新增数, 来源总条目数)。调用前须先经 _source_names 校验。"""
     added = 0
     source_total = 0
     for sid in image_set_ids:
-        exists = conn.execute(
-            "SELECT 1 FROM image_sets WHERE id=? AND kind != 'all'", (sid,)
-        ).fetchone()
-        if not exists:
-            raise ValueError(f"图片集不存在或不可作为来源: {sid}")
         source_total += conn.execute(
             "SELECT COUNT(*) AS c FROM image_set_items WHERE set_id=?", (sid,)
         ).fetchone()["c"]
@@ -92,6 +111,13 @@ def _copy_items_from_image_sets(
     return added, source_total
 
 
+def _append_source_names(conn: sqlite3.Connection, set_id: int, names: list[str]) -> None:
+    row = conn.execute("SELECT source_sets FROM training_sets WHERE id=?", (set_id,)).fetchone()
+    merged = list(dict.fromkeys([*json.loads(row["source_sets"]), *names]))
+    conn.execute("UPDATE training_sets SET source_sets=? WHERE id=?",
+                 (json.dumps(merged, ensure_ascii=False), set_id))
+
+
 def create_set(db_path: Path, name: str, image_set_ids: list[int]) -> dict:
     name = name.strip()
     if not name:
@@ -99,9 +125,10 @@ def create_set(db_path: Path, name: str, image_set_ids: list[int]) -> dict:
     if not image_set_ids:
         raise ValueError("至少选定一个图片集")
     with connect(db_path) as conn:
+        names = _source_names(conn, image_set_ids)
         cur = conn.execute(
-            "INSERT INTO training_sets(name, locked, created_at) VALUES (?, 0, ?)",
-            (name, _now()),
+            "INSERT INTO training_sets(name, locked, source_sets, created_at) VALUES (?, 0, ?, ?)",
+            (name, json.dumps(names, ensure_ascii=False), _now()),
         )
         set_id = cur.lastrowid
         added, _ = _copy_items_from_image_sets(conn, set_id, image_set_ids)
@@ -109,15 +136,15 @@ def create_set(db_path: Path, name: str, image_set_ids: list[int]) -> dict:
 
 
 def copy_set(db_path: Path, set_id: int, name: str) -> dict:
-    """复制训练集:仅复制图片索引,不带 tokenizer/模型。"""
+    """复制训练集:仅复制图片索引与来源名称,不带 tokenizer/模型。"""
     name = name.strip()
     if not name:
         raise ValueError("训练集名称不能为空")
     with connect(db_path) as conn:
-        _get(conn, set_id)
+        src = _get(conn, set_id)
         cur = conn.execute(
-            "INSERT INTO training_sets(name, locked, created_at) VALUES (?, 0, ?)",
-            (name, _now()),
+            "INSERT INTO training_sets(name, locked, source_sets, created_at) VALUES (?, 0, ?, ?)",
+            (name, src["source_sets"], _now()),
         )
         new_id = cur.lastrowid
         conn.execute(
@@ -132,12 +159,14 @@ def copy_set(db_path: Path, set_id: int, name: str) -> dict:
 
 
 def merge_image_sets(db_path: Path, set_id: int, image_set_ids: list[int]) -> dict:
-    """追加合并图片集(仅未锁定)。返回新增/已存在跳过计数。"""
+    """追加合并图片集(仅未锁定),来源名称补充进快照。返回新增/已存在跳过计数。"""
     if not image_set_ids:
         raise ValueError("至少选定一个图片集")
     with connect(db_path) as conn:
         _require_unlocked(conn, set_id)
+        names = _source_names(conn, image_set_ids)
         added, source_total = _copy_items_from_image_sets(conn, set_id, image_set_ids)
+        _append_source_names(conn, set_id, names)
         return {"added": added, "skipped": source_total - added}
 
 
@@ -154,6 +183,19 @@ def list_items(db_path: Path, set_id: int, offset: int, limit: int) -> dict:
             (set_id, limit, offset),
         ).fetchall()
         return {"total": total, "items": [dict(r) for r in rows]}
+
+
+def sample_items(db_path: Path, set_id: int, n: int) -> list[dict]:
+    """随机抽 n 张(概览页预览)。"""
+    with connect(db_path) as conn:
+        _get(conn, set_id)
+        rows = conn.execute(
+            """SELECT i.image_ref AS ref, i.name, g.width, g.height, g.mode
+               FROM training_set_items i JOIN images g ON g.ref = i.image_ref
+               WHERE i.training_set_id=? ORDER BY RANDOM() LIMIT ?""",
+            (set_id, n),
+        ).fetchall()
+        return [dict(r) for r in rows]
 
 
 def rename_item(db_path: Path, set_id: int, ref: str, name: str) -> None:

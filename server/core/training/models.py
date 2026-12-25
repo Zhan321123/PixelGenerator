@@ -205,6 +205,40 @@ def delete_model(db_path: Path, checkpoints_dir: Path, model_id: int) -> None:
             raise ValueError("存在关联生成记录,不可删除") from e
 
 
+class CheckpointNotFoundError(Exception):
+    pass
+
+
+def storage_bytes(checkpoints_dir: Path, model_id: int) -> int:
+    """模型断点目录磁盘占用(ckpt + 探针样图)。"""
+    root = checkpoints_dir / str(model_id)
+    if not root.exists():
+        return 0
+    return sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+
+
+def delete_checkpoint(db_path: Path, checkpoints_dir: Path, model_id: int, ckpt_id: int) -> None:
+    """删除断点:级联真删其生成图(文件+记录),再删样图/权重文件与断点行。"""
+    with connect(db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM checkpoints WHERE id=? AND model_id=?", (ckpt_id, model_id)
+        ).fetchone()
+        if row is None:
+            raise CheckpointNotFoundError(f"断点不存在: {ckpt_id}")
+        gens = conn.execute(
+            "SELECT path FROM generations WHERE checkpoint_id=?", (ckpt_id,)
+        ).fetchall()
+        conn.execute("DELETE FROM generations WHERE checkpoint_id=?", (ckpt_id,))
+        conn.execute("DELETE FROM checkpoints WHERE id=?", (ckpt_id,))
+    for g in gens:  # 生成图真删除;批目录空则一并移除
+        p = Path(g["path"])
+        p.unlink(missing_ok=True)
+        if p.parent.name.startswith("gen_") and p.parent.exists() and not any(p.parent.iterdir()):
+            p.parent.rmdir()
+    sample_png_path(row["path"], row["step"]).unlink(missing_ok=True)
+    Path(row["path"]).unlink(missing_ok=True)
+
+
 def list_checkpoints(db_path: Path, checkpoints_dir: Path, model_id: int) -> list[dict]:
     with connect(db_path) as conn:
         rows = conn.execute(

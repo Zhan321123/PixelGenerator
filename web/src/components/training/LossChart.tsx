@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { MetricPoint } from "@/api/models";
 import LineChart, { LINE_PAD } from "@/components/charts/LineChart";
 
-// 两条小型多图(共享 x=step,各自 y 尺度,不做双轴);单序列无图例,标题即标注
+// 两条小型多图(共享 x=step,各自 y 尺度,不做双轴);单序列无图例,标题即标注;纵轴均 log
 const getStep = (m: MetricPoint) => m.step;
 const SERIES = [
-  { label: "loss", color: "var(--color-primary)", pick: (m: MetricPoint) => m.loss, format: (v: number) => v.toFixed(4) },
+  { label: "loss", color: "var(--color-primary)", pick: (m: MetricPoint) => m.loss, format: (v: number) => v.toPrecision(3) },
   { label: "lr", color: "var(--color-muted-foreground)", pick: (m: MetricPoint) => m.lr, format: (v: number) => v.toExponential(1) },
 ];
 
@@ -32,6 +32,7 @@ export default function LossChart({ metrics }: { metrics: MetricPoint[] }) {
           label={s.label}
           color={s.color}
           format={s.format}
+          log
           hoverIndex={hover}
           onHoverChange={setHover}
         />

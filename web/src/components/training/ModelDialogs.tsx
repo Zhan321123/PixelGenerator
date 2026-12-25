@@ -10,45 +10,9 @@ import {
   type TempParams,
 } from "@/api/models";
 import { listTrainingSets, type TrainingSetInfo } from "@/api/training";
+import Dialog, { Field, inputCls } from "@/components/common/Dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useEffect, useState } from "react";
-
-const inputCls =
-  "h-7 w-28 rounded-md border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-ring";
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <label className="flex items-center justify-between gap-3 text-sm" title={hint}>
-      <span className="shrink-0 text-muted-foreground">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function Dialog({
-  title,
-  desc,
-  onClose,
-  children,
-}: {
-  title: string;
-  desc: string;
-  onClose: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <Card className="max-h-[85vh] w-[440px] overflow-auto" onClick={(e) => e.stopPropagation()}>
-        <CardHeader>
-          <CardTitle className="text-base">{title}</CardTitle>
-          <CardDescription>{desc}</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-2.5 pb-6">{children}</CardContent>
-      </Card>
-    </div>
-  );
-}
 
 /** 新建模型:固定参数 + 实时参数量估算(创建即落地,开训后锁定) */
 export function CreateModelDialog({
@@ -170,6 +134,11 @@ export function CreateModelDialog({
         <input type="number" className={inputCls} min={0} max={0.9} step={0.05} value={fixed.dropout_prob}
           onChange={(e) => set({ dropout_prob: Number(e.target.value) })} />
       </Field>
+      <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+        限制:outputSize 为 16 的倍数且 ≤128;patchSize ∈ {"{1,2,4,8}"} 且整除 outputSize;
+        hiddenSize 被 numHead 整除且 head_dim 被 4 整除(RoPE);depth ≤ 48、文本编码器层数 ≤ 8;
+        mlpRatio ∈ [1,8];dropoutProb ∈ [0,1)
+      </div>
       <div className="mt-1 rounded-md bg-muted px-3 py-2 text-sm">
         {estError ? (
           <span className="text-destructive">{estError}</span>

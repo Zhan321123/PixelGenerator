@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ..config import INDEX_DB, TOKENIZERS_DIR
+from ..core.generate import service as gen_service
 from ..core.training import tokenizer as tok_core
 from ..core.training import trainsets
 
@@ -84,6 +85,19 @@ def list_items(set_id: int, offset: int = 0, limit: int = 50) -> dict:
     return trainsets.list_items(INDEX_DB, set_id, offset, limit)
 
 
+@router.get("/{set_id}/items/sample")
+def sample_items(set_id: int, n: int = 10) -> list[dict]:
+    _or_404(set_id)
+    return trainsets.sample_items(INDEX_DB, set_id, min(max(n, 1), 50))
+
+
+@router.get("/{set_id}/generations")
+def set_generations(set_id: int, limit: int = 12) -> list[dict]:
+    """该训练集所有模型断点产出的最近生成图(概览页)。"""
+    _or_404(set_id)
+    return gen_service.list_for_set(INDEX_DB, set_id, min(max(limit, 1), 50))
+
+
 class RenameBody(BaseModel):
     name: str = Field(max_length=300)
 
@@ -127,6 +141,24 @@ def train_tokenizer(set_id: int, body: TrainTokenizerBody, request: Request) -> 
         )
 
     task = request.app.state.task_runner.submit("tokenize", f"训练分词器「{st['name']}」", job)
+    return {"task_id": task.id}
+
+
+@router.post("/{set_id}/tokenizer/retrain", status_code=202)
+def retrain_tokenizer(set_id: int, body: TrainTokenizerBody, request: Request) -> dict:
+    st = _or_404(set_id)
+    if st["tokenizer_id"] is None:
+        raise HTTPException(400, "训练集尚无分词器,请直接训练")
+    if st["model_count"]:  # 快速失败:模型固定参数绑死旧词表,不进任务队列
+        raise HTTPException(400, "训练集已有模型,重训会使模型失效,不可重训分词器")
+
+    def job(update, _cancel) -> dict:
+        return tok_core.retrain_for_set(
+            INDEX_DB, TOKENIZERS_DIR, set_id,
+            body.vocab_size, body.max_seq_len, body.min_frequency, update=update,
+        )
+
+    task = request.app.state.task_runner.submit("tokenize", f"重训分词器「{st['name']}」", job)
     return {"task_id": task.id}
 
 

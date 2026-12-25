@@ -2,7 +2,7 @@ import * as api from "@/api/models";
 import type { ModelInfo } from "@/api/models";
 import { create } from "zustand";
 
-/** 当前训练集下的模型列表;动作收敛在 ModelsPanel,store 只管数据与刷新 */
+/** 当前训练集下的模型列表;动作收敛在 ModelsTab,store 只管数据与刷新 */
 interface ModelsState {
   setId: number | null;
   models: ModelInfo[];

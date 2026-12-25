@@ -25,7 +25,18 @@ export interface TrainingSetDetail {
   tokenizer_id: number | null;
   created_at: string;
   count: number;
+  source_sets: string[];
+  model_count: number;
+  ckpt_count: number;
   tokenizer: TokenizerSummary | null;
+}
+
+export interface SetGeneration {
+  id: number;
+  prompt: string;
+  created_at: string;
+  step: number;
+  model_name: string;
 }
 
 export interface TokenizerStats {
@@ -97,6 +108,16 @@ export const listTrainingItems = (id: number, offset = 0, limit = 50) =>
     })
     .then((r) => r.data);
 
+export const sampleTrainingItems = (id: number, n = 10) =>
+  api
+    .get<ImageItem[]>(`/training-sets/${id}/items/sample`, { params: { n } })
+    .then((r) => r.data);
+
+export const listSetGenerations = (id: number, limit = 12) =>
+  api
+    .get<SetGeneration[]>(`/training-sets/${id}/generations`, { params: { limit } })
+    .then((r) => r.data);
+
 export const renameTrainingItem = (id: number, ref: string, name: string) =>
   api.patch(`/training-sets/${id}/items/${encodeURIComponent(ref)}`, { name });
 
@@ -105,6 +126,9 @@ export const removeTrainingItem = (id: number, ref: string) =>
 
 export const trainTokenizer = (id: number, params: TrainTokenizerParams) =>
   api.post<{ task_id: string }>(`/training-sets/${id}/tokenizer/train`, params).then((r) => r.data);
+
+export const retrainTokenizer = (id: number, params: TrainTokenizerParams) =>
+  api.post<{ task_id: string }>(`/training-sets/${id}/tokenizer/retrain`, params).then((r) => r.data);
 
 export const adoptTokenizer = (id: number, tokenizerId: number) =>
   api.post(`/training-sets/${id}/tokenizer/adopt`, { tokenizer_id: tokenizerId });
