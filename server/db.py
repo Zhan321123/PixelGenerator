@@ -121,7 +121,16 @@ CREATE INDEX idx_isi_set_added ON image_set_items(set_id, added_at, image_ref, n
 CREATE INDEX idx_tsi_set_ref ON training_set_items(training_set_id, image_ref, name);
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]
+# v7:全局设置 KV(训练探针词/出图默认词等,值为 JSON)
+SCHEMA_V7 = """
+CREATE TABLE settings (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
+              SCHEMA_V7]
 
 
 def like_escape(s: str) -> str:

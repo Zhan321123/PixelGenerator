@@ -15,14 +15,13 @@ from PIL import Image
 from tokenizers import Tokenizer
 
 from ...db import connect
+from .. import settings as settings_svc
 from ..model.dit import from_config
 from ..model.flow import denorm_to_uint8, resolution_shift, rf_loss, sample_euler
 from ..model.muon import Muon, split_for_muon
 from . import models as model_svc
 from .data import encode_names, load_training_data
 
-PROBE_PROMPTS = ["sword", "shield", "potion", "slime"]  # 断点探针固定词
-PROBE_PER_PROMPT = 4
 PROBE_CFG = 4.0
 PROBE_STEPS = 20
 LOG_EVERY = 20  # 指标落库/进度推送间隔(步)
@@ -109,11 +108,14 @@ def _save_ckpt(db_path, checkpoints_dir, model_id, model, ema, optims, optimizer
     return path
 
 
-def _probe_sample(model, ema, tokenizer_path, max_seq_len, fixed, step, ckpt_path,
-                  device) -> None:
-    """断点落盘时用 EMA 权重给固定探针词出一批样图(4 词 × 4 张网格)。"""
-    ids = encode_names(tokenizer_path, max_seq_len,
-                       [p for p in PROBE_PROMPTS for _ in range(PROBE_PER_PROMPT)])
+def _probe_sample(db_path, model, ema, tokenizer_path, max_seq_len, fixed, step,
+                  ckpt_path, device) -> None:
+    """断点落盘时用 EMA 权重给设置里的探针词出样图:一词一张,拼 ceil(√n)² 正方形
+    网格,末尾不足留空(透明);词表为空则不产样图。"""
+    prompts = settings_svc.get(db_path)["train_prompts"]
+    if not prompts:
+        return
+    ids = encode_names(tokenizer_path, max_seq_len, prompts)
     ids_t = torch.from_numpy(ids).to(device)
     grid_tokens = model.grid * model.grid
     shift = resolution_shift(grid_tokens)
@@ -122,14 +124,14 @@ def _probe_sample(model, ema, tokenizer_path, max_seq_len, fixed, step, ckpt_pat
             x1 = sample_euler(model, ids_t, fixed["output_size"], PROBE_STEPS,
                               PROBE_CFG, shift=shift, device=device)
     imgs = denorm_to_uint8(x1, fixed["mean"], fixed["std"])
-    scale = max(1, 64 // fixed["output_size"])  # 小图放大便于肉眼检查
     s = fixed["output_size"]
-    rows = []
-    for r in range(len(PROBE_PROMPTS)):
-        row = np.concatenate(list(imgs[r * PROBE_PER_PROMPT:(r + 1) * PROBE_PER_PROMPT]), axis=1)
-        rows.append(row)
-    grid = np.concatenate(rows, axis=0)
+    side = math.ceil(math.sqrt(len(prompts)))
+    grid = np.zeros((side * s, side * s, 4), dtype=np.uint8)  # 留空格透明
+    for i, im in enumerate(imgs):
+        r, c = divmod(i, side)
+        grid[r * s:(r + 1) * s, c * s:(c + 1) * s] = im
     img = Image.fromarray(grid, "RGBA")
+    scale = max(1, 64 // s)  # 小图放大便于肉眼检查
     if scale > 1:
         img = img.resize((grid.shape[1] * scale, grid.shape[0] * scale), Image.NEAREST)
     img.save(model_svc.sample_png_path(ckpt_path, step), "PNG")
@@ -239,8 +241,8 @@ def run(db_path: Path, images_dir: Path, checkpoints_dir: Path, model_id: int,
                                       mrow["training_set_id"], fixed,
                                       loss_avg or loss.item())
                     update(s, total_rel, f"断点 step {step},探针采样中")
-                    _probe_sample(model, ema, tok["path"], tok["max_seq_len"],
-                                  fixed, step, path, device)
+                    _probe_sample(db_path, model, ema, tok["path"],
+                                  tok["max_seq_len"], fixed, step, path, device)
             if cancel.is_set():
                 break
 
@@ -249,7 +251,7 @@ def run(db_path: Path, images_dir: Path, checkpoints_dir: Path, model_id: int,
             path = _save_ckpt(db_path, checkpoints_dir, model_id, model, ema, optims,
                               temp["optimizer"], step, epoch,
                               mrow["training_set_id"], fixed, loss_avg or loss.item())
-            _probe_sample(model, ema, tok["path"], tok["max_seq_len"],
+            _probe_sample(db_path, model, ema, tok["path"], tok["max_seq_len"],
                           fixed, step, path, device)
         return {"steps": step - start_step, "kept": n, "skipped": data["skipped"],
                 "canceled": cancel.is_set()}

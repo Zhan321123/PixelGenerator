@@ -3,8 +3,10 @@ import threading
 
 import pytest
 import torch
+from PIL import Image
 
 from server.config import ALL_SET_NAME
+from server.core import settings as settings_svc
 from server.core.dataset import sets as img_sets
 from server.core.training import models as svc
 from server.core.training import tokenizer, trainsets, trainer
@@ -87,6 +89,26 @@ def test_muon_optimizer_runs(env):
                     _temp(num_epochs=2, optimizer="muon", lr=0.02),
                     lambda *a: None, threading.Event())
     assert r["steps"] == 4
+
+
+def test_probe_grid_follows_settings(env):
+    # 2 个探针词 → 2×2 网格(s=16,放大×4 → cell 64px),末尾两格留空透明
+    settings_svc.update(env["db"], ["sword", "shield"], [])
+    trainer.run(env["db"], env["images"], env["ckpts"], env["model_id"],
+                _temp(num_epochs=5), lambda *a: None, threading.Event())
+    ckpts = svc.list_checkpoints(env["db"], env["ckpts"], env["model_id"])
+    assert all(c["has_sample"] for c in ckpts)
+    img = Image.open(svc.sample_png_path(ckpts[-1]["path"], ckpts[-1]["step"]))
+    assert img.size == (128, 128)
+    assert img.getpixel((96, 96))[3] == 0  # 末尾留空格(cell 1,1)透明
+
+
+def test_probe_prompts_empty_skips_sample(env):
+    settings_svc.update(env["db"], [], [])
+    trainer.run(env["db"], env["images"], env["ckpts"], env["model_id"],
+                _temp(num_epochs=5), lambda *a: None, threading.Event())
+    ckpts = svc.list_checkpoints(env["db"], env["ckpts"], env["model_id"])
+    assert ckpts and not any(c["has_sample"] for c in ckpts)
 
 
 def test_autoscale_skip_counting(db_path, images_dir, tmp_path, env):

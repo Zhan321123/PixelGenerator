@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from .api import datasets, generate, health, images, models, tasks, tokenizers, training_sets
+from .api import datasets, generate, health, images, models, settings, tasks, tokenizers, training_sets
 from .config import ALL_SET_NAME, INDEX_DB, WEB_DIST, ensure_dirs
 from .core.dataset import sets
 from .core.tasks import TaskRunner
@@ -47,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(tokenizers.router, prefix="/api/tokenizers", tags=["tokenizers"])
     app.include_router(models.router, prefix="/api/models", tags=["models"])
     app.include_router(generate.router, prefix="/api/generate", tags=["generate"])
+    app.include_router(settings.router, prefix="/api/settings", tags=["settings"])
     app.include_router(ws_router)
     if WEB_DIST.is_dir():
         app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="web")

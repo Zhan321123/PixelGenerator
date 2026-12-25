@@ -1,6 +1,7 @@
 import * as gen from "@/api/generate";
 import type { GenerationItem } from "@/api/generate";
 import { listCheckpoints, listModels, sampleUrl, type CheckpointInfo, type ModelInfo } from "@/api/models";
+import { getSettings } from "@/api/settings";
 import { listTrainingSets, type TrainingSetInfo } from "@/api/training";
 import { ConfirmDialog } from "@/components/common/Dialog";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,10 @@ export default function GeneratePage() {
   const reloadHistory = () => gen.listHistory().then(setHistory);
   useEffect(() => {
     void reloadHistory();
+  }, []);
+  // 预填设置里的「生成时提示词」(仅进页时,不覆盖后续编辑)
+  useEffect(() => {
+    getSettings().then((s) => setPromptsText(s.gen_prompts.join("\n")));
   }, []);
   useTaskDone((t) => {
     if (t.kind === "generate") void reloadHistory();
