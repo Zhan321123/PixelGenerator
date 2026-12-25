@@ -93,7 +93,7 @@ def test_muon_optimizer_runs(env):
 
 def test_probe_grid_follows_settings(env):
     # 2 个探针词 → 2×2 网格(s=16,放大×4 → cell 64px),末尾两格留空透明
-    settings_svc.update(env["db"], ["sword", "shield"], [])
+    settings_svc.update(env["db"], ["sword", "shield"], [], "grid8")
     trainer.run(env["db"], env["images"], env["ckpts"], env["model_id"],
                 _temp(num_epochs=5), lambda *a: None, threading.Event())
     ckpts = svc.list_checkpoints(env["db"], env["ckpts"], env["model_id"])
@@ -104,7 +104,7 @@ def test_probe_grid_follows_settings(env):
 
 
 def test_probe_prompts_empty_skips_sample(env):
-    settings_svc.update(env["db"], [], [])
+    settings_svc.update(env["db"], [], [], "grid8")
     trainer.run(env["db"], env["images"], env["ckpts"], env["model_id"],
                 _temp(num_epochs=5), lambda *a: None, threading.Event())
     ckpts = svc.list_checkpoints(env["db"], env["ckpts"], env["model_id"])

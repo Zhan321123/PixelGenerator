@@ -2,6 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import TasksBar from "@/components/layout/TasksBar";
 import { cn } from "@/lib/utils";
 import { useBackendStore } from "@/stores/backend";
+import { useSettingsStore } from "@/stores/settings";
 import { useTasksStore } from "@/stores/tasks";
 import { Database, FlaskConical, Loader2, Settings, Sparkles, Wifi, WifiOff } from "lucide-react";
 import { useEffect } from "react";
@@ -30,13 +31,15 @@ const STATUS_META = {
 export default function AppLayout() {
   const { status, check } = useBackendStore();
   const connectTasks = useTasksStore((s) => s.connect);
+  const loadSettings = useSettingsStore((s) => s.load);
 
   useEffect(() => {
     check();
     connectTasks();
+    void loadSettings();
     const timer = setInterval(check, 5000);
     return () => clearInterval(timer);
-  }, [check, connectTasks]);
+  }, [check, connectTasks, loadSettings]);
 
   // 全局拦截拖拽默认行为,防窗口/浏览器导航到图片(导入区自行处理 drop)
   useEffect(() => {

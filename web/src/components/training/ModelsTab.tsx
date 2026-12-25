@@ -5,7 +5,9 @@ import LossChart from "@/components/training/LossChart";
 import { CreateModelDialog, DeriveModelDialog, TrainModelDialog } from "@/components/training/ModelDialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { bgFillStyle } from "@/lib/bg-fill";
 import { useModelsStore } from "@/stores/models";
+import { useSettingsStore } from "@/stores/settings";
 import { useTasksStore } from "@/stores/tasks";
 import { useTrainingStore } from "@/stores/training";
 import { GitBranch, Play, Plus, Square, Star, Trash2 } from "lucide-react";
@@ -16,9 +18,6 @@ const STATUS_LABEL: Record<ModelStatus, { text: string; variant: "default" | "se
   training: { text: "训练中", variant: "default" },
   idle: { text: "已完成", variant: "secondary" },
 };
-
-const CHECKERBOARD =
-  "repeating-conic-gradient(var(--color-muted) 0% 25%, transparent 0% 50%) 0 0 / 12px 12px";
 
 function fmtBytes(n: number): string {
   if (n >= 1 << 30) return `${(n / (1 << 30)).toFixed(2)} GB`;
@@ -39,12 +38,13 @@ function CheckpointCard({
 }) {
   const [starred, setStarred] = useState(false); // 加星占位:仅本地态,不持久化
   const [delOpen, setDelOpen] = useState(false);
+  const bgFill = useSettingsStore((s) => s.bgFill);
   return (
     <>
       <figure className="w-36 shrink-0 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm">
         <div
           className="relative flex aspect-square items-center justify-center border-b"
-          style={{ background: CHECKERBOARD }}
+          style={bgFillStyle(bgFill)}
         >
           {ckpt.has_sample ? (
             <img

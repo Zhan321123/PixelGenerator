@@ -1,26 +1,12 @@
 import { listSetGenerations, type SetGeneration } from "@/api/training";
 import { ConfirmDialog, InputDialog } from "@/components/common/Dialog";
+import GenerationThumb from "@/components/common/GenerationThumb";
 import ItemsPanel from "@/components/training/ItemsPanel";
 import { MergeSetsDialog } from "@/components/training/SetDialogs";
 import { Button } from "@/components/ui/button";
 import { useTrainingStore } from "@/stores/training";
 import { Copy, FolderPlus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-
-const CHECKERBOARD =
-  "repeating-conic-gradient(var(--color-muted) 0% 25%, transparent 0% 50%) 0 0 / 12px 12px";
-
-function Thumb({ src, alt, title }: { src: string; alt: string; title?: string }) {
-  return (
-    <div
-      className="flex size-20 shrink-0 items-center justify-center rounded-md border"
-      style={{ background: CHECKERBOARD }}
-      title={title}
-    >
-      <img src={src} alt={alt} loading="lazy" className="max-h-20 max-w-20 [image-rendering:pixelated]" />
-    </div>
-  );
-}
 
 /** 概览:全部图片(锁定前可编辑) → 信息与操作 → 最近生成图 */
 export default function OverviewTab() {
@@ -86,10 +72,10 @@ export default function OverviewTab() {
           <h3 className="text-sm font-medium text-muted-foreground">最近生成图</h3>
           <div className="flex flex-wrap gap-2">
             {gens.map((g) => (
-              <Thumb
+              <GenerationThumb
                 key={g.id}
-                src={`/api/generate/${g.id}/image`}
-                alt={g.prompt}
+                id={g.id}
+                prompt={g.prompt}
                 title={`${g.prompt} · ${g.model_name} step ${g.step}`}
               />
             ))}

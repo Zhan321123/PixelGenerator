@@ -4,11 +4,12 @@ import { listCheckpoints, listModels, sampleUrl, type CheckpointInfo, type Model
 import { getSettings } from "@/api/settings";
 import { listTrainingSets, type TrainingSetInfo } from "@/api/training";
 import { ConfirmDialog } from "@/components/common/Dialog";
+import GenerationThumb from "@/components/common/GenerationThumb";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useTaskDone } from "@/hooks/useTaskDone";
 import { useTasksStore } from "@/stores/tasks";
-import { Sparkles, Trash2, X } from "lucide-react";
+import { Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 const inputCls =
@@ -199,27 +200,15 @@ export default function GeneratePage() {
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {items.map((g) => (
-                  <div key={g.id} className="group relative">
-                    <img
-                      src={gen.generationUrl(g.id)}
-                      alt={g.prompt}
-                      title={g.prompt}
-                      className="h-24 w-24 rounded-md border"
-                      style={{ imageRendering: "pixelated" }}
-                    />
-                    <div className="absolute inset-x-0 bottom-0 truncate rounded-b-md bg-black/60 px-1 text-[10px] text-white opacity-0 group-hover:opacity-100">
-                      {g.prompt}
-                    </div>
-                    <button
-                      className="absolute right-0.5 top-0.5 hidden rounded bg-black/60 p-0.5 text-white group-hover:block"
-                      onClick={async () => {
-                        await gen.deleteGeneration(g.id);
-                        await reloadHistory();
-                      }}
-                    >
-                      <X className="size-3" />
-                    </button>
-                  </div>
+                  <GenerationThumb
+                    key={g.id}
+                    id={g.id}
+                    prompt={g.prompt}
+                    onDelete={async (id) => {
+                      await gen.deleteGeneration(id);
+                      await reloadHistory();
+                    }}
+                  />
                 ))}
               </div>
             </section>

@@ -1,11 +1,9 @@
 import { imageUrl, type ImageItem } from "@/api/datasets";
 import { VirtualScroll } from "@/components/common/virtual-scroll";
+import { bgFillStyle } from "@/lib/bg-fill";
+import { useSettingsStore } from "@/stores/settings";
 import { Search, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-
-/** 透明背景棋盘格 */
-const CHECKERBOARD =
-  "repeating-conic-gradient(var(--color-muted) 0% 25%, transparent 0% 50%) 0 0 / 12px 12px";
 
 /** 搜索防抖(ms) */
 const SEARCH_DEBOUNCE = 300;
@@ -22,6 +20,7 @@ function Cell({
   onRemove?: (ref: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const bgFill = useSettingsStore((s) => s.bgFill);
 
   const commit = (value: string) => {
     setEditing(false);
@@ -41,7 +40,7 @@ function Cell({
       )}
       <div
         className="relative flex min-h-16 flex-1 items-center justify-center overflow-hidden rounded-sm"
-        style={{ background: CHECKERBOARD }}
+        style={bgFillStyle(bgFill)}
       >
         {/* 最低 64×64 显示,小图放大保持像素感 */}
         <img
