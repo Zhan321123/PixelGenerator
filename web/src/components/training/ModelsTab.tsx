@@ -16,6 +16,9 @@ const STATUS_LABEL: Record<ModelStatus, { text: string; variant: "default" | "se
   idle: { text: "已完成", variant: "secondary" },
 };
 
+const CHECKERBOARD =
+  "repeating-conic-gradient(var(--color-muted) 0% 25%, transparent 0% 50%) 0 0 / 12px 12px";
+
 function fmtBytes(n: number): string {
   if (n >= 1 << 30) return `${(n / (1 << 30)).toFixed(2)} GB`;
   if (n >= 1 << 20) return `${(n / (1 << 20)).toFixed(1)} MB`;
@@ -35,50 +38,52 @@ function CheckpointCard({
 }) {
   const [starred, setStarred] = useState(false); // 加星占位:仅本地态,不持久化
   return (
-    <figure className="group w-28 shrink-0">
-      {ckpt.has_sample ? (
-        <img
-          src={api.sampleUrl(modelId, ckpt.id)}
-          alt={`step ${ckpt.step}`}
-          className="h-28 w-28 rounded-md border object-cover"
-          style={{ imageRendering: "pixelated" }}
-        />
-      ) : (
-        <div className="flex h-28 w-28 items-center justify-center rounded-md border text-xs text-muted-foreground">
-          无样图
-        </div>
-      )}
-      <figcaption className="mt-1 text-center text-xs">
-        <div>step {ckpt.step}</div>
-        <div className="text-muted-foreground">
-          loss {ckpt.metrics.loss != null ? ckpt.metrics.loss.toFixed(4) : "—"} · 批次 {ckpt.step}
-        </div>
-      </figcaption>
-      <div className="mt-1 flex justify-center gap-1">
+    <figure className="w-36 shrink-0 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm">
+      <div
+        className="relative flex aspect-square items-center justify-center border-b"
+        style={{ background: CHECKERBOARD }}
+      >
+        {ckpt.has_sample ? (
+          <img
+            src={api.sampleUrl(modelId, ckpt.id)}
+            alt={`step ${ckpt.step}`}
+            className="max-h-full max-w-full [image-rendering:pixelated]"
+          />
+        ) : (
+          <span className="text-xs text-muted-foreground">无样图</span>
+        )}
         <Button
-          variant="ghost"
+          variant="secondary"
           size="icon"
-          className="size-6"
+          className="absolute right-1 top-1 size-6 bg-background/80"
           title={starred ? "取消加星(占位,暂不持久化)" : "加星(占位,暂不持久化)"}
           onClick={() => setStarred((v) => !v)}
         >
           <Star className={`size-3.5 ${starred ? "fill-yellow-400 text-yellow-400" : ""}`} />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-6 text-muted-foreground hover:text-destructive"
-          title="删除断点"
-          onClick={async () => {
-            if (confirm(`删除断点 step ${ckpt.step}?权重/样图及其生成图记录一并真删除,不可恢复。`)) {
-              await api.deleteCheckpoint(modelId, ckpt.id);
-              onChanged();
-            }
-          }}
-        >
-          <Trash2 className="size-3.5" />
-        </Button>
       </div>
+      <figcaption className="flex flex-col gap-0.5 p-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium">step {ckpt.step}</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-6 text-muted-foreground hover:text-destructive"
+            title="删除断点"
+            onClick={async () => {
+              if (confirm(`删除断点 step ${ckpt.step}?权重/样图及其生成图记录一并真删除,不可恢复。`)) {
+                await api.deleteCheckpoint(modelId, ckpt.id);
+                onChanged();
+              }
+            }}
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        </div>
+        <div className="text-[11px] text-muted-foreground">
+          loss {ckpt.metrics.loss != null ? ckpt.metrics.loss.toFixed(4) : "—"} · 批次 {ckpt.step}
+        </div>
+      </figcaption>
     </figure>
   );
 }

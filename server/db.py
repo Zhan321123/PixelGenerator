@@ -115,7 +115,18 @@ SCHEMA_V5 = """
 ALTER TABLE training_sets ADD COLUMN source_sets TEXT NOT NULL DEFAULT '[]';
 """
 
-MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5]
+# v6:分页排序覆盖索引,百万级集 list_items 不再全排序(子查询索引扫描,LIMIT 提前截断)
+SCHEMA_V6 = """
+CREATE INDEX idx_isi_set_added ON image_set_items(set_id, added_at, image_ref, name);
+CREATE INDEX idx_tsi_set_ref ON training_set_items(training_set_id, image_ref, name);
+"""
+
+MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6]
+
+
+def like_escape(s: str) -> str:
+    """LIKE 通配符转义(配合 ESCAPE '\\'),用于名称模糊搜索。"""
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 @contextmanager

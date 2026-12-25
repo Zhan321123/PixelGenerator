@@ -1,16 +1,16 @@
 import * as ds from "@/api/datasets";
-import type { ImageItem, ImageSetInfo } from "@/api/datasets";
+import type { ImageSetInfo } from "@/api/datasets";
 import { create } from "zustand";
 
 interface DatasetsState {
   sets: ImageSetInfo[];
   currentId: number | null;
-  items: ImageItem[];
-  total: number;
+  /** 内容版本号:条目增删改/导入/清洗后自增,网格据此重取 */
+  refreshKey: number;
   currentSet: () => ImageSetInfo | undefined;
   loadSets: () => Promise<void>;
-  select: (id: number) => Promise<void>;
-  reloadItems: () => Promise<void>;
+  select: (id: number) => void;
+  refresh: () => void;
   create: (name: string) => Promise<void>;
   removeSet: (id: number) => Promise<void>;
   rename: (ref: string, name: string) => Promise<void>;
@@ -20,8 +20,7 @@ interface DatasetsState {
 export const useDatasetsStore = create<DatasetsState>((set, get) => ({
   sets: [],
   currentId: null,
-  items: [],
-  total: 0,
+  refreshKey: 0,
 
   currentSet: () => get().sets.find((s) => s.id === get().currentId),
 
@@ -32,28 +31,16 @@ export const useDatasetsStore = create<DatasetsState>((set, get) => ({
     // 默认选中「所有图片」集
     const fallback = sets.find((s) => s.kind === "all")?.id ?? sets[0]?.id ?? null;
     set({ sets, currentId: stillThere ? currentId : fallback });
-    await get().reloadItems();
   },
 
-  select: async (id) => {
-    set({ currentId: id });
-    await get().reloadItems();
-  },
+  select: (id) => set({ currentId: id }),
 
-  reloadItems: async () => {
-    const { currentId } = get();
-    if (currentId == null) {
-      set({ items: [], total: 0 });
-      return;
-    }
-    const { total, items } = await ds.listItems(currentId, 0, 50);
-    set({ items, total });
-  },
+  refresh: () => set((s) => ({ refreshKey: s.refreshKey + 1 })),
 
   create: async (name) => {
     const created = await ds.createSet(name);
     await get().loadSets();
-    await get().select(created.id);
+    get().select(created.id);
   },
 
   removeSet: async (id) => {
@@ -66,9 +53,7 @@ export const useDatasetsStore = create<DatasetsState>((set, get) => ({
     const { currentId } = get();
     if (currentId == null) return;
     await ds.renameItem(currentId, ref, name);
-    set((s) => ({
-      items: s.items.map((i) => (i.ref === ref ? { ...i, name } : i)),
-    }));
+    get().refresh();
   },
 
   removeItem: async (ref) => {
@@ -76,9 +61,8 @@ export const useDatasetsStore = create<DatasetsState>((set, get) => ({
     if (currentId == null) return;
     await ds.removeItem(currentId, ref);
     set((s) => ({
-      items: s.items.filter((i) => i.ref !== ref),
-      total: s.total - 1,
       sets: s.sets.map((x) => (x.id === currentId ? { ...x, count: x.count - 1 } : x)),
     }));
+    get().refresh();
   },
 }));

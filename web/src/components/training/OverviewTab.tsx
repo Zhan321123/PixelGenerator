@@ -1,14 +1,9 @@
-import { imageUrl, type ImageItem } from "@/api/datasets";
-import {
-  listSetGenerations,
-  sampleTrainingItems,
-  type SetGeneration,
-} from "@/api/training";
+import { listSetGenerations, type SetGeneration } from "@/api/training";
 import ItemsPanel from "@/components/training/ItemsPanel";
 import { MergeSetsDialog } from "@/components/training/SetDialogs";
 import { Button } from "@/components/ui/button";
 import { useTrainingStore } from "@/stores/training";
-import { Copy, FolderPlus, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, FolderPlus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 const CHECKERBOARD =
@@ -26,76 +21,36 @@ function Thumb({ src, alt, title }: { src: string; alt: string; title?: string }
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex shrink-0 flex-col gap-2">
-      <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
-      {children}
-    </section>
-  );
-}
-
-/** 概览:随机预览 → 描述 → 操作 → 最近生成图 → 全部图片(锁定前可编辑) */
+/** 概览:全部图片(锁定前可编辑) → 信息与操作 → 最近生成图 */
 export default function OverviewTab() {
   const { detail, copy, removeSet, merge } = useTrainingStore();
-  const [sample, setSample] = useState<ImageItem[]>([]);
   const [gens, setGens] = useState<SetGeneration[]>([]);
   const [mergeOpen, setMergeOpen] = useState(false);
   const setId = detail?.id;
 
-  const refreshSample = () => {
-    if (setId != null) sampleTrainingItems(setId, 10).then(setSample);
-  };
-
   useEffect(() => {
-    setSample([]);
     setGens([]);
-    if (setId == null) return;
-    sampleTrainingItems(setId, 10).then(setSample);
-    listSetGenerations(setId, 12).then(setGens);
+    if (setId != null) listSetGenerations(setId, 12).then(setGens);
   }, [setId]);
 
   if (!detail) return null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <Section title="随机预览">
-        <div className="flex items-start gap-2">
-          <div className="flex flex-wrap gap-2">
-            {sample.map((i) => (
-              <Thumb key={i.ref} src={imageUrl(i.ref)} alt={i.name} title={i.name} />
-            ))}
-            {sample.length === 0 && (
-              <div className="text-sm text-muted-foreground">训练集为空</div>
-            )}
-          </div>
-          <Button variant="ghost" size="icon" className="size-8 shrink-0" title="换一批" onClick={refreshSample}>
-            <RefreshCw className="size-4" />
-          </Button>
-        </div>
-      </Section>
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="min-h-0 flex-1">
+        <ItemsPanel />
+      </div>
 
-      <Section title="信息">
-        <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 text-sm sm:grid-cols-3">
-          <div className="text-muted-foreground">名称</div>
-          <div className="col-span-1 sm:col-span-2">{detail.name}</div>
-          <div className="text-muted-foreground">图片数量</div>
-          <div className="col-span-1 sm:col-span-2">{detail.count} 张</div>
-          <div className="text-muted-foreground">创建日期</div>
-          <div className="col-span-1 sm:col-span-2">{new Date(detail.created_at).toLocaleString()}</div>
-          <div className="text-muted-foreground">来源图片集</div>
-          <div className="col-span-1 sm:col-span-2">
-            {detail.source_sets.length > 0 ? detail.source_sets.join("、") : "—"}
-          </div>
-          <div className="text-muted-foreground">模型</div>
-          <div className="col-span-1 sm:col-span-2">
-            {detail.model_count} 个模型 · {detail.ckpt_count} 个断点
-          </div>
-        </div>
-      </Section>
-
-      <Section title="操作">
-        <div className="flex gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+        <span><span className="text-muted-foreground">名称 </span>{detail.name}</span>
+        <span><span className="text-muted-foreground">图片 </span>{detail.count} 张</span>
+        <span><span className="text-muted-foreground">创建于 </span>{new Date(detail.created_at).toLocaleString()}</span>
+        <span>
+          <span className="text-muted-foreground">来源 </span>
+          {detail.source_sets.length > 0 ? detail.source_sets.join("、") : "—"}
+        </span>
+        <span><span className="text-muted-foreground">模型 </span>{detail.model_count} 个 · 断点 {detail.ckpt_count} 个</span>
+        <span className="ml-auto flex gap-2">
           {!detail.locked && (
             <Button variant="outline" size="sm" onClick={() => setMergeOpen(true)}>
               <FolderPlus className="size-4" />
@@ -125,11 +80,12 @@ export default function OverviewTab() {
               删除
             </Button>
           )}
-        </div>
-      </Section>
+        </span>
+      </div>
 
       {gens.length > 0 && (
-        <Section title="最近生成图">
+        <section className="flex shrink-0 flex-col gap-2">
+          <h3 className="text-sm font-medium text-muted-foreground">最近生成图</h3>
           <div className="flex flex-wrap gap-2">
             {gens.map((g) => (
               <Thumb
@@ -140,14 +96,8 @@ export default function OverviewTab() {
               />
             ))}
           </div>
-        </Section>
+        </section>
       )}
-
-      <Section title="全部图片">
-        <div className="h-96">
-          <ItemsPanel />
-        </div>
-      </Section>
 
       {mergeOpen && <MergeSetsDialog onSubmit={merge} onClose={() => setMergeOpen(false)} />}
     </div>

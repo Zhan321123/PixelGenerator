@@ -65,6 +65,15 @@ def test_rename_and_remove_item(db_path, two_image_sets):
     assert trainsets.list_items(db_path, ts["id"], 0, 50)["total"] == 1
 
 
+def test_search_items(db_path, two_image_sets):
+    sa, _ = two_image_sets
+    ts = trainsets.create_set(db_path, "训练集", [sa])
+    hit = trainsets.list_items(db_path, ts["id"], 0, 50, q="apple")
+    assert hit["total"] == 1
+    assert [i["name"] for i in hit["items"]] == ["red apple"]
+    assert trainsets.list_items(db_path, ts["id"], 0, 50, q="%")["total"] == 0
+
+
 def test_delete_unlocked_only(db_path, two_image_sets):
     sa, _ = two_image_sets
     ts = trainsets.create_set(db_path, "训练集", [sa])
@@ -101,14 +110,6 @@ def test_source_sets_snapshot(db_path, two_image_sets):
     assert trainsets.get_set(db_path, ts["id"])["source_sets"] == ["集A", "集B"]
     copied = trainsets.copy_set(db_path, ts["id"], "副本")
     assert trainsets.get_set(db_path, copied["id"])["source_sets"] == ["集A", "集B"]
-
-
-def test_sample_items(db_path, two_image_sets):
-    sa, _ = two_image_sets
-    ts = trainsets.create_set(db_path, "训练集", [sa])
-    sample = trainsets.sample_items(db_path, ts["id"], 5)
-    assert len(sample) == 2  # 集A 仅 2 张
-    assert all("ref" in s and "name" in s for s in sample)
 
 
 def test_detail_counts(db_path, two_image_sets):

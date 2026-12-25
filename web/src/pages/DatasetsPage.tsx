@@ -57,7 +57,7 @@ interface ImportProgress {
 }
 
 export default function DatasetsPage() {
-  const { sets, currentId, currentSet, loadSets, reloadItems } = useDatasetsStore();
+  const { sets, currentId, currentSet, loadSets, refresh } = useDatasetsStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cleanOpen, setCleanOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -93,12 +93,12 @@ export default function DatasetsPage() {
       } finally {
         setImporting(null);
         await loadSets();
-        await reloadItems();
+        refresh();
         if (failed.length > 0)
           alert(`${failed.length} 张无法解码已跳过:\n${failed.slice(0, 10).join("\n")}`);
       }
     },
-    [currentId, loadSets, reloadItems]
+    [currentId, loadSets, refresh]
   );
 
   const onDrop = useCallback(
@@ -116,9 +116,9 @@ export default function DatasetsPage() {
   const onTaskDone = useCallback(
     () => {
       loadSets();
-      reloadItems();
+      refresh();
     },
-    [loadSets, reloadItems]
+    [loadSets, refresh]
   );
   useTaskDone((t) => {
     if ((t.kind === "clean" || t.kind === "gc") && t.status === "done") onTaskDone();

@@ -53,10 +53,10 @@ def delete_set(set_id: int) -> None:
 
 
 @router.get("/{set_id}/items")
-def list_items(set_id: int, offset: int = 0, limit: int = 50) -> dict:
+def list_items(set_id: int, offset: int = 0, limit: int = 50, q: str = "") -> dict:
     _get_or_404(set_id)
     limit = min(max(limit, 1), 200)
-    return sets.list_items(INDEX_DB, set_id, offset, limit)
+    return sets.list_items(INDEX_DB, set_id, offset, limit, q.strip()[:100])
 
 
 @router.post("/{set_id}/import")

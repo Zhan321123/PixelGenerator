@@ -64,6 +64,15 @@ def test_import_normalizes_name(db_path, images_dir):
     assert item["name"] == "sprite"
 
 
+def test_search_items(db_path, set_id):
+    hit = sets.list_items(db_path, set_id, 0, 50, q="red")
+    assert hit["total"] == 1
+    assert [i["name"] for i in hit["items"]] == ["red"]
+    assert sets.list_items(db_path, set_id, 0, 50, q="不存在的")["total"] == 0
+    # LIKE 通配符按字面处理,不放大匹配
+    assert sets.list_items(db_path, set_id, 0, 50, q="%")["total"] == 0
+
+
 def test_remove_item_only_removes_index(db_path, set_id):
     ref = sets.list_items(db_path, set_id, 0, 50)["items"][0]["ref"]
     sets.remove_item(db_path, set_id, ref)

@@ -79,16 +79,10 @@ def merge_sets(set_id: int, body: MergeBody) -> dict:
 
 
 @router.get("/{set_id}/items")
-def list_items(set_id: int, offset: int = 0, limit: int = 50) -> dict:
+def list_items(set_id: int, offset: int = 0, limit: int = 50, q: str = "") -> dict:
     _or_404(set_id)
     limit = min(max(limit, 1), 200)
-    return trainsets.list_items(INDEX_DB, set_id, offset, limit)
-
-
-@router.get("/{set_id}/items/sample")
-def sample_items(set_id: int, n: int = 10) -> list[dict]:
-    _or_404(set_id)
-    return trainsets.sample_items(INDEX_DB, set_id, min(max(n, 1), 50))
+    return trainsets.list_items(INDEX_DB, set_id, offset, limit, q.strip()[:100])
 
 
 @router.get("/{set_id}/generations")

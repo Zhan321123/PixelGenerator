@@ -42,10 +42,10 @@ export const createSet = (name: string) =>
 
 export const deleteSet = (id: number) => api.delete(`/image-sets/${id}`);
 
-export const listItems = (setId: number, offset = 0, limit = 50) =>
+export const listItems = (setId: number, offset = 0, limit = 50, q = "") =>
   api
     .get<{ total: number; items: ImageItem[] }>(`/image-sets/${setId}/items`, {
-      params: { offset, limit },
+      params: { offset, limit, q },
     })
     .then((r) => r.data);
 

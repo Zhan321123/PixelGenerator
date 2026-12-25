@@ -101,16 +101,11 @@ export const mergeImageSets = (id: number, imageSetIds: number[]) =>
     })
     .then((r) => r.data);
 
-export const listTrainingItems = (id: number, offset = 0, limit = 50) =>
+export const listTrainingItems = (id: number, offset = 0, limit = 50, q = "") =>
   api
     .get<{ total: number; items: ImageItem[] }>(`/training-sets/${id}/items`, {
-      params: { offset, limit },
+      params: { offset, limit, q },
     })
-    .then((r) => r.data);
-
-export const sampleTrainingItems = (id: number, n = 10) =>
-  api
-    .get<ImageItem[]>(`/training-sets/${id}/items/sample`, { params: { n } })
     .then((r) => r.data);
 
 export const listSetGenerations = (id: number, limit = 12) =>

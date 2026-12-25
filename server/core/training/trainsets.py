@@ -9,7 +9,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from ...db import connect
+from ...db import connect, like_escape
 
 
 def _now() -> str:
@@ -170,32 +170,28 @@ def merge_image_sets(db_path: Path, set_id: int, image_set_ids: list[int]) -> di
         return {"added": added, "skipped": source_total - added}
 
 
-def list_items(db_path: Path, set_id: int, offset: int, limit: int) -> dict:
+def list_items(db_path: Path, set_id: int, offset: int, limit: int, q: str = "") -> dict:
+    """分页取条目:子查询走覆盖索引(idx_tsi_set_ref)先截断,images 仅 JOIN 本页。
+
+    排序用 image_ref(哈希稳定序):rowid 无法进索引,大集排序会全表扫。
+    """
     with connect(db_path) as conn:
         _get(conn, set_id)
+        where, params = "WHERE training_set_id=?", [set_id]
+        if q:
+            where += " AND name LIKE ? ESCAPE '\\'"
+            params.append(f"%{like_escape(q)}%")
         total = conn.execute(
-            "SELECT COUNT(*) AS c FROM training_set_items WHERE training_set_id=?", (set_id,)
+            f"SELECT COUNT(*) AS c FROM training_set_items {where}", params
         ).fetchone()["c"]
         rows = conn.execute(
-            """SELECT i.image_ref AS ref, i.name, g.width, g.height, g.mode
-               FROM training_set_items i JOIN images g ON g.ref = i.image_ref
-               WHERE i.training_set_id=? ORDER BY i.rowid LIMIT ? OFFSET ?""",
-            (set_id, limit, offset),
+            f"""SELECT p.ref, p.name, g.width, g.height, g.mode
+               FROM (SELECT image_ref AS ref, name FROM training_set_items
+                     {where} ORDER BY image_ref LIMIT ? OFFSET ?) p
+               JOIN images g ON g.ref = p.ref ORDER BY p.ref""",
+            (*params, limit, offset),
         ).fetchall()
         return {"total": total, "items": [dict(r) for r in rows]}
-
-
-def sample_items(db_path: Path, set_id: int, n: int) -> list[dict]:
-    """随机抽 n 张(概览页预览)。"""
-    with connect(db_path) as conn:
-        _get(conn, set_id)
-        rows = conn.execute(
-            """SELECT i.image_ref AS ref, i.name, g.width, g.height, g.mode
-               FROM training_set_items i JOIN images g ON g.ref = i.image_ref
-               WHERE i.training_set_id=? ORDER BY RANDOM() LIMIT ?""",
-            (set_id, n),
-        ).fetchall()
-        return [dict(r) for r in rows]
 
 
 def rename_item(db_path: Path, set_id: int, ref: str, name: str) -> None:

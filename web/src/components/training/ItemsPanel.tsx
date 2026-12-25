@@ -1,14 +1,22 @@
+import { listTrainingItems } from "@/api/training";
 import ImageGridView from "@/components/common/ImageGridView";
 import { useTrainingStore } from "@/stores/training";
+import { useCallback } from "react";
 
 /** 训练集图片网格:锁定前可改标注(caption)/删除 */
 export default function ItemsPanel() {
-  const { detail, items, total, rename, removeItem } = useTrainingStore();
+  const { detail, refreshKey, rename, removeItem } = useTrainingStore();
   const editable = !!detail && !detail.locked;
+  const id = detail?.id;
+  const fetchPage = useCallback(
+    (offset: number, limit: number, q: string) => listTrainingItems(id!, offset, limit, q),
+    [id]
+  );
+  if (id == null) return null;
   return (
     <ImageGridView
-      items={items}
-      total={total}
+      refreshKey={refreshKey}
+      fetchPage={fetchPage}
       editable={editable}
       onRename={(ref, name) => rename(ref, name)}
       onRemove={(ref) => removeItem(ref)}
