@@ -13,6 +13,8 @@ export interface ImageItem {
   width: number;
   height: number;
   mode: string;
+  /** 仅留存集条目返回:除本集外是否仍被引用(未被引用才可真删除) */
+  referenced?: boolean;
 }
 
 export interface TaskInfo {
@@ -67,6 +69,15 @@ export const cleanSet = (setId: number, rules: string[]) =>
   api
     .post<{ task_id: string }>(`/image-sets/${setId}/clean`, { rules })
     .then((r) => r.data);
+
+export const pruneSize = (setId: number, size: number) =>
+  api
+    .post<{ removed: number }>(`/image-sets/${setId}/prune-size`, { size })
+    .then((r) => r.data);
+
+/** 留存集单删:未被引用才成功,被引用 409(连文件真删除) */
+export const deleteImage = (ref: string) =>
+  api.delete(`/images/${encodeURIComponent(ref)}`);
 
 export const gcImages = () => api.post<{ task_id: string }>("/image-sets/gc").then((r) => r.data);
 

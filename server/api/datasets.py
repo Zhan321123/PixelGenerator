@@ -90,6 +90,22 @@ def remove_item(set_id: int, ref: str) -> None:
         raise HTTPException(404, str(e)) from e
 
 
+class PruneSizeBody(BaseModel):
+    size: int = Field(gt=0)
+
+
+@router.post("/{set_id}/prune-size")
+def prune_size(set_id: int, body: PruneSizeBody) -> dict:
+    """删除非特定尺寸(单条 SQL,同步返回删除数)。"""
+    try:
+        removed = sets.prune_by_size(INDEX_DB, set_id, body.size)
+    except sets.SetNotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    except sets.SetKindError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"removed": removed}
+
+
 class CleanBody(BaseModel):
     rules: list[str] | None = None
 

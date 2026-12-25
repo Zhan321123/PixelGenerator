@@ -32,7 +32,9 @@ def make_png(pixels: np.ndarray, mode: str = "RGBA") -> bytes:
     return buf.getvalue()
 
 
-def rgba_image(color: tuple[int, int, int, int], size: int = 16) -> np.ndarray:
-    img = np.zeros((size, size, 4), dtype=np.uint8)
+def rgba_image(color: tuple[int, int, int, int], size: int | tuple[int, int] = 16) -> np.ndarray:
+    """size: int → (size,size);(w, h) 元组 → 任意尺寸。"""
+    w, h = (size, size) if isinstance(size, int) else size
+    img = np.zeros((h, w, 4), dtype=np.uint8)
     img[:] = color
     return img

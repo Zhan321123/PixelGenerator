@@ -12,9 +12,9 @@ web/dist/
 /build/
 /dist/
 
-# 用户数据与运行时
-data/
-runtime/
+# 用户数据与运行时(锚定根目录,避免误伤 server/core/dataset 等同名目录)
+/data/
+/runtime/
 
 # 原始语料
-dataset/
+/dataset/

@@ -5,7 +5,8 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
-from ..config import IMAGES_DIR
+from ..config import IMAGES_DIR, INDEX_DB
+from ..core.dataset import sets
 
 router = APIRouter()
 
@@ -28,3 +29,17 @@ def image(ref: str) -> FileResponse:
     if not path.exists():
         raise HTTPException(404, "图片不存在")
     return FileResponse(path, headers=CACHE_HEADERS)
+
+
+@router.delete("/{ref}", status_code=204)
+def delete_image(ref: str) -> None:
+    """留存集单删:仅未被引用的导入图可真删除(行+文件)。"""
+    _cas_path(ref)  # 校验 ref 格式(预置 ref 拒绝)
+    try:
+        sets.delete_unreferenced_image(INDEX_DB, IMAGES_DIR, ref)
+    except sets.SetNotFoundError as e:
+        raise HTTPException(404, str(e)) from e
+    except sets.ImageReferencedError as e:
+        raise HTTPException(409, str(e)) from e
+    except sets.SetKindError as e:
+        raise HTTPException(400, str(e)) from e

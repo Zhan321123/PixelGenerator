@@ -129,8 +129,14 @@ CREATE TABLE settings (
 );
 """
 
+# v8:按图查引用(留存集单删与 referenced 标记、GC 反查)
+SCHEMA_V8 = """
+CREATE INDEX idx_isi_ref ON image_set_items(image_ref);
+CREATE INDEX idx_tsi_ref ON training_set_items(image_ref);
+"""
+
 MIGRATIONS = [SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5, SCHEMA_V6,
-              SCHEMA_V7]
+              SCHEMA_V7, SCHEMA_V8]
 
 
 def like_escape(s: str) -> str:

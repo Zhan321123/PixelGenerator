@@ -5,11 +5,24 @@ import { useState } from "react";
 export const inputCls =
   "h-7 w-28 rounded-md border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-ring";
 
-/** 表单行:左标签右控件,hint 悬停提示 */
-export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** 表单行:左标签右控件;note 常显在标签旁(约束等),hint 悬停提示 */
+export function Field({
+  label,
+  note,
+  hint,
+  children,
+}: {
+  label: string;
+  note?: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
   return (
     <label className="flex items-center justify-between gap-3 text-sm" title={hint}>
-      <span className="shrink-0 text-muted-foreground">{label}</span>
+      <span className="flex min-w-0 items-baseline gap-1.5">
+        <span className="shrink-0 text-muted-foreground">{label}</span>
+        {note && <span className="text-xs leading-tight text-muted-foreground/60">{note}</span>}
+      </span>
       {children}
     </label>
   );

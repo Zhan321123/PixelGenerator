@@ -24,10 +24,31 @@ export default function OverviewTab() {
 
   if (!detail) return null;
 
+  const actions = (
+    <>
+      {!detail.locked && (
+        <Button variant="outline" size="sm" onClick={() => setMergeOpen(true)}>
+          <FolderPlus className="size-4" />
+          追加图片集
+        </Button>
+      )}
+      <Button variant="outline" size="sm" onClick={() => setCopyOpen(true)}>
+        <Copy className="size-4" />
+        复制训练集
+      </Button>
+      {!detail.locked && (
+        <Button variant="outline" size="sm" onClick={() => setDelOpen(true)}>
+          <Trash2 className="size-4" />
+          删除
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <div className="min-h-0 flex-1">
-        <ItemsPanel />
+        <ItemsPanel actions={actions} />
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -39,32 +60,6 @@ export default function OverviewTab() {
           {detail.source_sets.length > 0 ? detail.source_sets.join("、") : "—"}
         </span>
         <span><span className="text-muted-foreground">模型 </span>{detail.model_count} 个 · 断点 {detail.ckpt_count} 个</span>
-        <span className="ml-auto flex gap-2">
-          {!detail.locked && (
-            <Button variant="outline" size="sm" onClick={() => setMergeOpen(true)}>
-              <FolderPlus className="size-4" />
-              追加图片集
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCopyOpen(true)}
-          >
-            <Copy className="size-4" />
-            复制训练集
-          </Button>
-          {!detail.locked && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setDelOpen(true)}
-            >
-              <Trash2 className="size-4" />
-              删除
-            </Button>
-          )}
-        </span>
       </div>
 
       {gens.length > 0 && (

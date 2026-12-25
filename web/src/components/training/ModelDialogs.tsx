@@ -77,7 +77,7 @@ export function CreateModelDialog({
       <Field label="名称">
         <input className={inputCls} placeholder="留空自动命名" value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="输出尺寸 outputSize" hint="训练输入图/生成输出图的分辨率,16 的倍数">
+      <Field label="输出尺寸 outputSize" note="16 的倍数,≤128" hint="训练输入图/生成输出图的分辨率">
         <select
           className={inputCls}
           value={fixed.output_size}
@@ -97,7 +97,7 @@ export function CreateModelDialog({
           ))}
         </select>
       </Field>
-      <Field label="patchSize">
+      <Field label="patchSize" note="整除 outputSize">
         <select
           className={inputCls}
           value={patchValid ? fixed.patch_size : ""}
@@ -110,7 +110,7 @@ export function CreateModelDialog({
           ))}
         </select>
       </Field>
-      <Field label="hiddenSize" hint="须被 numHead 整除,且 head_dim 被 4 整除(RoPE)">
+      <Field label="hiddenSize" note="被 numHead 整除;head_dim 4 的倍数 (RoPE)">
         <input type="number" className={inputCls} min={64} step={32} value={fixed.hidden_size}
           onChange={(e) => set({ hidden_size: Number(e.target.value) })} />
       </Field>
@@ -118,27 +118,22 @@ export function CreateModelDialog({
         <input type="number" className={inputCls} min={1} value={fixed.num_heads}
           onChange={(e) => set({ num_heads: Number(e.target.value) })} />
       </Field>
-      <Field label="mlpRatio">
+      <Field label="mlpRatio" note="[1,8]">
         <input type="number" className={inputCls} min={1} max={8} step={0.5} value={fixed.mlp_ratio}
           onChange={(e) => set({ mlp_ratio: Number(e.target.value) })} />
       </Field>
-      <Field label="depth">
+      <Field label="depth" note="≤48">
         <input type="number" className={inputCls} min={1} max={48} value={fixed.depth}
           onChange={(e) => set({ depth: Number(e.target.value) })} />
       </Field>
-      <Field label="文本编码器层数">
+      <Field label="文本编码器层数" note="≤8">
         <input type="number" className={inputCls} min={1} max={8} value={fixed.text_depth}
           onChange={(e) => set({ text_depth: Number(e.target.value) })} />
       </Field>
-      <Field label="dropoutProb" hint="CFG 文本丢弃概率">
+      <Field label="dropoutProb" note="[0,1)" hint="CFG 文本丢弃概率">
         <input type="number" className={inputCls} min={0} max={0.9} step={0.05} value={fixed.dropout_prob}
           onChange={(e) => set({ dropout_prob: Number(e.target.value) })} />
       </Field>
-      <div className="rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-        限制:outputSize 为 16 的倍数且 ≤128;patchSize ∈ {"{1,2,4,8}"} 且整除 outputSize;
-        hiddenSize 被 numHead 整除且 head_dim 被 4 整除(RoPE);depth ≤ 48、文本编码器层数 ≤ 8;
-        mlpRatio ∈ [1,8];dropoutProb ∈ [0,1)
-      </div>
       <div className="mt-1 rounded-md bg-muted px-3 py-2 text-sm">
         {estError ? (
           <span className="text-destructive">{estError}</span>

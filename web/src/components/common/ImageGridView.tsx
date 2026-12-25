@@ -3,7 +3,7 @@ import { VirtualScroll } from "@/components/common/virtual-scroll";
 import { bgFillStyle } from "@/lib/bg-fill";
 import { useSettingsStore } from "@/stores/settings";
 import { Search, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 /** 搜索防抖(ms) */
 const SEARCH_DEBOUNCE = 300;
@@ -13,11 +13,13 @@ function Cell({
   editable,
   onRename,
   onRemove,
+  removeHint,
 }: {
   item: ImageItem;
   editable: boolean;
   onRename?: (ref: string, name: string) => void;
   onRemove?: (ref: string) => void;
+  removeHint: string;
 }) {
   const [editing, setEditing] = useState(false);
   const bgFill = useSettingsStore((s) => s.bgFill);
@@ -29,10 +31,10 @@ function Cell({
 
   return (
     <div className="group relative flex h-full flex-col gap-1 rounded-md border p-1.5">
-      {editable && onRemove && (
+      {onRemove && !item.referenced && (
         <button
           className="absolute right-1 top-1 z-10 hidden rounded-sm bg-background/80 p-0.5 text-muted-foreground hover:text-destructive group-hover:block"
-          title="删除(仅删索引)"
+          title={removeHint}
           onClick={() => onRemove(item.ref)}
         >
           <X className="size-3.5" />
@@ -85,7 +87,10 @@ export default function ImageGridView({
   editable,
   onRename,
   onRemove,
+  removeHint = "删除(仅删索引)",
   emptyHint,
+  actions,
+  hideTotal,
 }: {
   /** 分页取数(含搜索词);返回过滤后的 total 与本页 items */
   fetchPage: (offset: number, limit: number, q: string) => Promise<{ total: number; items: ImageItem[] }>;
@@ -93,8 +98,15 @@ export default function ImageGridView({
   refreshKey: number;
   editable: boolean;
   onRename?: (ref: string, name: string) => void;
+  /** 传即显示删除钮;item.referenced(留存集被引用)时隐藏 */
   onRemove?: (ref: string) => void;
+  /** 删除钮悬停提示 */
+  removeHint?: string;
   emptyHint: string;
+  /** 搜索行右侧操作区 */
+  actions?: ReactNode;
+  /** 隐藏搜索行总数(外部已展示数量时) */
+  hideTotal?: boolean;
 }) {
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
@@ -128,11 +140,11 @@ export default function ImageGridView({
   const renderItem = useCallback(
     (item: ImageItem | undefined) =>
       item ? (
-        <Cell key={item.ref} item={item} editable={editable} onRename={onRename} onRemove={onRemove} />
+        <Cell key={item.ref} item={item} editable={editable} onRename={onRename} onRemove={onRemove} removeHint={removeHint} />
       ) : (
         <div className="h-full w-full animate-pulse rounded-md bg-muted/60" />
       ),
-    [editable, onRename, onRemove]
+    [editable, onRename, onRemove, removeHint]
   );
 
   return (
@@ -147,9 +159,12 @@ export default function ImageGridView({
             onChange={(e) => setInput(e.target.value)}
           />
         </div>
-        <span className="text-xs text-muted-foreground">
-          {total !== null && `共 ${total} 张`}
-        </span>
+        {!hideTotal && (
+          <span className="text-xs text-muted-foreground">
+            {total !== null && `共 ${total} 张`}
+          </span>
+        )}
+        {actions && <div className="ml-auto flex gap-2">{actions}</div>}
       </div>
       <div className="min-h-0 flex-1">
         {total === null ? (

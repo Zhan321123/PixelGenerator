@@ -15,6 +15,8 @@ interface DatasetsState {
   removeSet: (id: number) => Promise<void>;
   rename: (ref: string, name: string) => Promise<void>;
   removeItem: (ref: string) => Promise<void>;
+  /** 留存集单张真删除(未被引用才成功) */
+  deleteImage: (ref: string) => Promise<void>;
 }
 
 export const useDatasetsStore = create<DatasetsState>((set, get) => ({
@@ -60,6 +62,15 @@ export const useDatasetsStore = create<DatasetsState>((set, get) => ({
     const { currentId } = get();
     if (currentId == null) return;
     await ds.removeItem(currentId, ref);
+    set((s) => ({
+      sets: s.sets.map((x) => (x.id === currentId ? { ...x, count: x.count - 1 } : x)),
+    }));
+    get().refresh();
+  },
+
+  deleteImage: async (ref) => {
+    await ds.deleteImage(ref);
+    const { currentId } = get();
     set((s) => ({
       sets: s.sets.map((x) => (x.id === currentId ? { ...x, count: x.count - 1 } : x)),
     }));

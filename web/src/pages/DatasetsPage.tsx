@@ -2,12 +2,13 @@ import { gcImages, importBatch } from "@/api/datasets";
 import Dialog, { ConfirmDialog } from "@/components/common/Dialog";
 import CleanDialog from "@/components/datasets/CleanDialog";
 import ImageGrid from "@/components/datasets/ImageGrid";
+import PruneSizeDialog from "@/components/datasets/PruneSizeDialog";
 import SetList from "@/components/datasets/SetList";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTaskDone } from "@/hooks/useTaskDone";
 import { useDatasetsStore } from "@/stores/datasets";
-import { Eraser, FolderInput, Loader2, Recycle } from "lucide-react";
+import { Eraser, FolderInput, Loader2, Recycle, Ruler } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const BATCH_SIZE = 200;
@@ -61,6 +62,7 @@ export default function DatasetsPage() {
   const { sets, currentId, currentSet, loadSets, refresh } = useDatasetsStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cleanOpen, setCleanOpen] = useState(false);
+  const [pruneOpen, setPruneOpen] = useState(false);
   const [gcOpen, setGcOpen] = useState(false);
   const [failedList, setFailedList] = useState<string[] | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -147,7 +149,7 @@ export default function DatasetsPage() {
           <div className="flex min-w-0 items-baseline gap-2">
             <h2 className="truncate text-lg font-semibold">{currentSet()?.name ?? "…"}</h2>
             <span className="shrink-0 text-sm text-muted-foreground">
-              {currentSet()?.kind === "all" ? "留存集,仅可 GC" : ""}
+              {currentSet()?.kind === "all" ? "留存集,可清理/单删未引用图" : ""}
             </span>
           </div>
           <div className="flex shrink-0 gap-2">
@@ -169,6 +171,10 @@ export default function DatasetsPage() {
                 <Button variant="outline" size="sm" onClick={() => setCleanOpen(true)}>
                   <Eraser className="size-4" />
                   自动清洗
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setPruneOpen(true)}>
+                  <Ruler className="size-4" />
+                  删除非特定尺寸
                 </Button>
               </>
             )}
@@ -226,6 +232,16 @@ export default function DatasetsPage() {
 
       {cleanOpen && currentId != null && (
         <CleanDialog setId={currentId} onClose={() => setCleanOpen(false)} />
+      )}
+      {pruneOpen && currentId != null && (
+        <PruneSizeDialog
+          setId={currentId}
+          onClose={() => setPruneOpen(false)}
+          onPruned={() => {
+            loadSets();
+            refresh();
+          }}
+        />
       )}
       {gcOpen && (
         <ConfirmDialog
