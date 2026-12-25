@@ -8,6 +8,10 @@ __pycache__/
 node_modules/
 web/dist/
 
+# 打包产物
+/build/
+/dist/
+
 # 用户数据与运行时
 data/
 runtime/

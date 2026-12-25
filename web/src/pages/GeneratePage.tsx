@@ -2,6 +2,7 @@ import * as gen from "@/api/generate";
 import type { GenerationItem } from "@/api/generate";
 import { listCheckpoints, listModels, sampleUrl, type CheckpointInfo, type ModelInfo } from "@/api/models";
 import { listTrainingSets, type TrainingSetInfo } from "@/api/training";
+import { ConfirmDialog } from "@/components/common/Dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useTaskDone } from "@/hooks/useTaskDone";
@@ -34,6 +35,7 @@ export default function GeneratePage() {
   const [cfg, setCfg] = useState(4.0);
   const [steps, setSteps] = useState(20);
   const [history, setHistory] = useState<GenerationItem[]>([]);
+  const [clearOpen, setClearOpen] = useState(false);
   const running = useTasksStore((s) =>
     s.tasks.some((t) => t.kind === "generate" && t.status === "running"),
   );
@@ -175,12 +177,7 @@ export default function GeneratePage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={async () => {
-                if (confirm("清空全部生成结果?真删除,不可恢复。")) {
-                  await gen.clearGenerations();
-                  await reloadHistory();
-                }
-              }}
+              onClick={() => setClearOpen(true)}
             >
               <Trash2 className="size-4" />
               清空
@@ -229,6 +226,18 @@ export default function GeneratePage() {
           </div>
         )}
       </div>
+      {clearOpen && (
+        <ConfirmDialog
+          title="清空生成结果"
+          desc="清空全部生成结果?真删除,不可恢复。"
+          confirmText="清空"
+          onConfirm={async () => {
+            await gen.clearGenerations();
+            await reloadHistory();
+          }}
+          onClose={() => setClearOpen(false)}
+        />
+      )}
     </div>
   );
 }

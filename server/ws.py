@@ -1,6 +1,7 @@
 """WebSocket 集线器:/ws/tasks 推送任务进度。连接即收全量快照,之后收增量。"""
 import asyncio
 import json
+import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
@@ -8,11 +9,17 @@ router = APIRouter()
 
 _conns: set[WebSocket] = set()
 _loop: asyncio.AbstractEventLoop | None = None
+_idle_since: float | None = None  # 有过连接后首次全断的时刻(供桌面壳看门狗)
 
 
 def set_loop(loop: asyncio.AbstractEventLoop) -> None:
     global _loop
     _loop = loop
+
+
+def idle_seconds() -> float | None:
+    """窗口全断至今的秒数;有连接或从未连接时为 None"""
+    return _idle_since and (time.time() - _idle_since)
 
 
 def broadcast_sync(payload: dict) -> None:
@@ -35,8 +42,10 @@ async def _broadcast(payload: dict) -> None:
 
 @router.websocket("/ws/tasks")
 async def tasks_ws(ws: WebSocket) -> None:
+    global _idle_since
     await ws.accept()
     _conns.add(ws)
+    _idle_since = None
     try:
         snapshot = {"type": "snapshot", "tasks": ws.app.state.task_runner.list()}
         await ws.send_text(json.dumps(snapshot, ensure_ascii=False))
@@ -46,3 +55,5 @@ async def tasks_ws(ws: WebSocket) -> None:
         pass
     finally:
         _conns.discard(ws)
+        if not _conns:
+            _idle_since = time.time()

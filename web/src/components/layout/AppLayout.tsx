@@ -44,39 +44,36 @@ export default function AppLayout() {
   const { text, variant, Icon } = STATUS_META[status];
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <aside className="flex w-56 shrink-0 flex-col border-r bg-card">
-        <div className="flex h-14 items-center border-b px-4 text-base font-semibold">
-          PixelGenerator
-        </div>
-        <nav className="flex flex-col gap-1 p-2">
-          {NAV.map(({ to, label, icon: NavIcon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                  isActive
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
-                )
-              }
-            >
-              <NavIcon className="size-4" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 shrink-0 items-center justify-end border-b px-4">
-          <Badge variant={variant} className="gap-1.5">
-            <Icon className={cn("size-3", status === "connecting" && "animate-spin")} />
-            {text}
-          </Badge>
-        </header>
-        <main className="min-h-0 flex-1 overflow-auto p-6">
+    <div className="flex h-screen flex-col overflow-hidden">
+      <header className="flex h-14 shrink-0 items-center justify-end border-b px-4">
+        <Badge variant={variant} className="gap-1.5">
+          <Icon className={cn("size-3", status === "connecting" && "animate-spin")} />
+          {text}
+        </Badge>
+      </header>
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-16 shrink-0 flex-col border-r bg-card">
+          <nav className="flex flex-col items-center gap-1 p-2">
+            {NAV.map(({ to, label, icon: NavIcon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    "flex w-full flex-col items-center gap-1 rounded-lg px-1 py-2.5 text-xs transition-colors",
+                    isActive
+                      ? "bg-accent text-accent-foreground"
+                      : "text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground"
+                  )
+                }
+              >
+                <NavIcon className="size-5" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        </aside>
+        <main className="min-w-0 flex-1 overflow-auto p-6">
           <Outlet />
         </main>
       </div>

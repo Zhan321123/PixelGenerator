@@ -98,7 +98,7 @@ function BorrowDialog({
   const inSet = tokenizers.filter((t) => t.training_set_id === setId);
 
   return (
-    <Dialog title="借用分词器" desc="借用后训练集锁定,与来源训练集共用同一份分词器文件" onClose={onClose}>
+    <Dialog title="借用分词器" desc="借用后训练集锁定,与来源训练集共用同一份分词器文件" onClose={onClose} closeOnOverlay>
       {setIds.length === 0 ? (
         <div className="text-sm text-muted-foreground">没有其他训练集训练过分词器</div>
       ) : (

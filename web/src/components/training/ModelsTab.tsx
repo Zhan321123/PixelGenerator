@@ -1,5 +1,6 @@
 import * as api from "@/api/models";
 import type { CheckpointInfo, MetricPoint, ModelDetail, ModelInfo, ModelStatus } from "@/api/models";
+import { ConfirmDialog } from "@/components/common/Dialog";
 import LossChart from "@/components/training/LossChart";
 import { CreateModelDialog, DeriveModelDialog, TrainModelDialog } from "@/components/training/ModelDialogs";
 import { Badge } from "@/components/ui/badge";
@@ -37,54 +38,64 @@ function CheckpointCard({
   onChanged: () => void;
 }) {
   const [starred, setStarred] = useState(false); // 加星占位:仅本地态,不持久化
+  const [delOpen, setDelOpen] = useState(false);
   return (
-    <figure className="w-36 shrink-0 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm">
-      <div
-        className="relative flex aspect-square items-center justify-center border-b"
-        style={{ background: CHECKERBOARD }}
-      >
-        {ckpt.has_sample ? (
-          <img
-            src={api.sampleUrl(modelId, ckpt.id)}
-            alt={`step ${ckpt.step}`}
-            className="max-h-full max-w-full [image-rendering:pixelated]"
-          />
-        ) : (
-          <span className="text-xs text-muted-foreground">无样图</span>
-        )}
-        <Button
-          variant="secondary"
-          size="icon"
-          className="absolute right-1 top-1 size-6 bg-background/80"
-          title={starred ? "取消加星(占位,暂不持久化)" : "加星(占位,暂不持久化)"}
-          onClick={() => setStarred((v) => !v)}
+    <>
+      <figure className="w-36 shrink-0 overflow-hidden rounded-lg border bg-card text-card-foreground shadow-sm">
+        <div
+          className="relative flex aspect-square items-center justify-center border-b"
+          style={{ background: CHECKERBOARD }}
         >
-          <Star className={`size-3.5 ${starred ? "fill-yellow-400 text-yellow-400" : ""}`} />
-        </Button>
-      </div>
-      <figcaption className="flex flex-col gap-0.5 p-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium">step {ckpt.step}</span>
+          {ckpt.has_sample ? (
+            <img
+              src={api.sampleUrl(modelId, ckpt.id)}
+              alt={`step ${ckpt.step}`}
+              className="max-h-full max-w-full [image-rendering:pixelated]"
+            />
+          ) : (
+            <span className="text-xs text-muted-foreground">无样图</span>
+          )}
           <Button
-            variant="ghost"
+            variant="secondary"
             size="icon"
-            className="size-6 text-muted-foreground hover:text-destructive"
-            title="删除断点"
-            onClick={async () => {
-              if (confirm(`删除断点 step ${ckpt.step}?权重/样图及其生成图记录一并真删除,不可恢复。`)) {
-                await api.deleteCheckpoint(modelId, ckpt.id);
-                onChanged();
-              }
-            }}
+            className="absolute right-1 top-1 size-6 bg-background/80"
+            title={starred ? "取消加星(占位,暂不持久化)" : "加星(占位,暂不持久化)"}
+            onClick={() => setStarred((v) => !v)}
           >
-            <Trash2 className="size-3.5" />
+            <Star className={`size-3.5 ${starred ? "fill-yellow-400 text-yellow-400" : ""}`} />
           </Button>
         </div>
-        <div className="text-[11px] text-muted-foreground">
-          loss {ckpt.metrics.loss != null ? ckpt.metrics.loss.toFixed(4) : "—"} · 批次 {ckpt.step}
-        </div>
-      </figcaption>
-    </figure>
+        <figcaption className="flex flex-col gap-0.5 p-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium">step {ckpt.step}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-6 text-muted-foreground hover:text-destructive"
+              title="删除断点"
+              onClick={() => setDelOpen(true)}
+            >
+              <Trash2 className="size-3.5" />
+            </Button>
+          </div>
+          <div className="text-[11px] text-muted-foreground">
+            loss {ckpt.metrics.loss != null ? ckpt.metrics.loss.toFixed(4) : "—"} · 批次 {ckpt.step}
+          </div>
+        </figcaption>
+      </figure>
+      {delOpen && (
+        <ConfirmDialog
+          title={`删除断点 step ${ckpt.step}`}
+          desc="权重/样图及其生成图记录一并真删除,不可恢复。"
+          confirmText="删除"
+          onConfirm={async () => {
+            await api.deleteCheckpoint(modelId, ckpt.id);
+            onChanged();
+          }}
+          onClose={() => setDelOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -95,6 +106,7 @@ function ModelView({ model, onChanged }: { model: ModelInfo; onChanged: () => Pr
   const [ckpts, setCkpts] = useState<CheckpointInfo[]>([]);
   const [trainOpen, setTrainOpen] = useState(false);
   const [deriveOpen, setDeriveOpen] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
   const trainTask = useTasksStore((s) =>
     s.tasks.find((t) => t.kind === "train" && t.meta?.model_id === model.id),
   );
@@ -158,12 +170,7 @@ function ModelView({ model, onChanged }: { model: ModelInfo; onChanged: () => Pr
             size="sm"
             disabled={running}
             title="删除模型"
-            onClick={async () => {
-              if (confirm(`删除模型「${model.name}」?断点文件一并删除,不可恢复。`)) {
-                await api.deleteModel(model.id);
-                await onChanged();
-              }
-            }}
+            onClick={() => setDelOpen(true)}
           >
             <Trash2 className="size-3.5" />
           </Button>
@@ -195,13 +202,25 @@ function ModelView({ model, onChanged }: { model: ModelInfo; onChanged: () => Pr
       <LossChart metrics={metrics} />
 
       {ckpts.length > 0 && (
-        <div className="flex gap-3 overflow-x-auto pb-1">
+        <div className="flex flex-wrap gap-3">
           {ckpts.map((c) => (
             <CheckpointCard key={c.id} modelId={model.id} ckpt={c} onChanged={reload} />
           ))}
         </div>
       )}
 
+      {delOpen && (
+        <ConfirmDialog
+          title={`删除模型「${model.name}」`}
+          desc="断点文件一并删除,不可恢复。"
+          confirmText="删除"
+          onConfirm={async () => {
+            await api.deleteModel(model.id);
+            await onChanged();
+          }}
+          onClose={() => setDelOpen(false)}
+        />
+      )}
       {trainOpen && (
         <TrainModelDialog
           model={model}

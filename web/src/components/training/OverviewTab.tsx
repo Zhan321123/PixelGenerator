@@ -1,4 +1,5 @@
 import { listSetGenerations, type SetGeneration } from "@/api/training";
+import { ConfirmDialog, InputDialog } from "@/components/common/Dialog";
 import ItemsPanel from "@/components/training/ItemsPanel";
 import { MergeSetsDialog } from "@/components/training/SetDialogs";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,8 @@ export default function OverviewTab() {
   const { detail, copy, removeSet, merge } = useTrainingStore();
   const [gens, setGens] = useState<SetGeneration[]>([]);
   const [mergeOpen, setMergeOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [delOpen, setDelOpen] = useState(false);
   const setId = detail?.id;
 
   useEffect(() => {
@@ -60,10 +63,7 @@ export default function OverviewTab() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              const name = prompt("副本名称:", `${detail.name} 副本`);
-              if (name?.trim()) copy(name.trim());
-            }}
+            onClick={() => setCopyOpen(true)}
           >
             <Copy className="size-4" />
             复制训练集
@@ -72,9 +72,7 @@ export default function OverviewTab() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                if (confirm(`删除训练集「${detail.name}」?仅删索引,图片保留。`)) removeSet();
-              }}
+              onClick={() => setDelOpen(true)}
             >
               <Trash2 className="size-4" />
               删除
@@ -100,6 +98,25 @@ export default function OverviewTab() {
       )}
 
       {mergeOpen && <MergeSetsDialog onSubmit={merge} onClose={() => setMergeOpen(false)} />}
+      {copyOpen && (
+        <InputDialog
+          title="复制训练集"
+          desc="复制图片索引快照,副本与原训练集互不影响"
+          initial={`${detail.name} 副本`}
+          submitText="复制"
+          onSubmit={copy}
+          onClose={() => setCopyOpen(false)}
+        />
+      )}
+      {delOpen && (
+        <ConfirmDialog
+          title={`删除训练集「${detail.name}」`}
+          desc="仅删索引,图片保留。"
+          confirmText="删除"
+          onConfirm={removeSet}
+          onClose={() => setDelOpen(false)}
+        />
+      )}
     </div>
   );
 }

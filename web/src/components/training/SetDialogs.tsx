@@ -1,6 +1,6 @@
 import { listSets, type ImageSetInfo } from "@/api/datasets";
+import Dialog from "@/components/common/Dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 
 function SetCheckboxes({
@@ -52,7 +52,7 @@ function useToggleSet() {
   return [selected, toggle] as const;
 }
 
-/** 新建训练集:命名 + 勾选来源图片集 */
+/** 新建训练集:命名 + 勾选来源图片集;含输入框,点遮罩不关闭 */
 export function CreateSetDialog({
   onSubmit,
   onClose,
@@ -76,36 +76,28 @@ export function CreateSetDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <Card className="w-[420px]" onClick={(e) => e.stopPropagation()}>
-        <CardHeader>
-          <CardTitle className="text-base">新建训练集</CardTitle>
-          <CardDescription>复制所选图片集的图片索引,之后与图片集互不影响</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 pb-6">
-          <input
-            className="h-8 rounded-md border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-ring"
-            placeholder="训练集名称"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            autoFocus
-          />
-          <SetCheckboxes sets={sets} selected={selected} onToggle={toggle} />
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              取消
-            </Button>
-            <Button onClick={submit} disabled={busy || !name.trim() || selected.size === 0}>
-              创建
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <Dialog title="新建训练集" desc="复制所选图片集的图片索引,之后与图片集互不影响" onClose={onClose}>
+      <input
+        className="h-8 rounded-md border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-ring"
+        placeholder="训练集名称"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        autoFocus
+      />
+      <SetCheckboxes sets={sets} selected={selected} onToggle={toggle} />
+      <div className="mt-2 flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>
+          取消
+        </Button>
+        <Button onClick={submit} disabled={busy || !name.trim() || selected.size === 0}>
+          创建
+        </Button>
+      </div>
+    </Dialog>
   );
 }
 
-/** 追加图片集:勾选后并入当前训练集 */
+/** 追加图片集:勾选后并入当前训练集;无输入框,点遮罩可关闭 */
 export function MergeSetsDialog({
   onSubmit,
   onClose,
@@ -128,24 +120,16 @@ export function MergeSetsDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={onClose}>
-      <Card className="w-[420px]" onClick={(e) => e.stopPropagation()}>
-        <CardHeader>
-          <CardTitle className="text-base">追加图片集</CardTitle>
-          <CardDescription>重复图片按像素哈希去重,先到先得保留名字</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3 pb-6">
-          <SetCheckboxes sets={sets} selected={selected} onToggle={toggle} />
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={onClose}>
-              取消
-            </Button>
-            <Button onClick={submit} disabled={busy || selected.size === 0}>
-              合并
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <Dialog title="追加图片集" desc="重复图片按像素哈希去重,先到先得保留名字" onClose={onClose} closeOnOverlay>
+      <SetCheckboxes sets={sets} selected={selected} onToggle={toggle} />
+      <div className="mt-2 flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose}>
+          取消
+        </Button>
+        <Button onClick={submit} disabled={busy || selected.size === 0}>
+          合并
+        </Button>
+      </div>
+    </Dialog>
   );
 }

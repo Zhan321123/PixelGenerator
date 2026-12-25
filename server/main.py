@@ -1,4 +1,7 @@
 import asyncio
+import os
+import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,6 +16,14 @@ from . import ws as ws_hub
 from .ws import router as ws_router
 
 
+def _watchdog(timeout: float) -> None:
+    """窗口 WS 全断超过 timeout 秒则退出进程;从未连接(启动中)不触发"""
+    while True:
+        time.sleep(2)
+        if (idle := ws_hub.idle_seconds()) and idle > timeout:
+            os._exit(0)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ensure_dirs()
@@ -21,6 +32,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     runner.on_update = lambda task: ws_hub.broadcast_sync({"type": "task", "task": task})
     app.state.task_runner = runner
     ws_hub.set_loop(asyncio.get_running_loop())
+    if timeout := float(os.environ.get("PG_WATCHDOG_S", "0") or 0):
+        threading.Thread(target=_watchdog, args=(timeout,), daemon=True).start()
     yield
 
 

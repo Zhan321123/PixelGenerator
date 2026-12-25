@@ -1,3 +1,5 @@
+import { type ImageSetInfo } from "@/api/datasets";
+import { ConfirmDialog, InputDialog } from "@/components/common/Dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDatasetsStore } from "@/stores/datasets";
@@ -7,14 +9,8 @@ import { useState } from "react";
 /** 图片集侧栏:所有图片集(留存)置顶,普通集可删 */
 export default function SetList() {
   const { sets, currentId, select, create, removeSet } = useDatasetsStore();
-  const [newName, setNewName] = useState("");
-
-  const submit = async () => {
-    const name = newName.trim();
-    if (!name) return;
-    setNewName("");
-    await create(name);
-  };
+  const [createOpen, setCreateOpen] = useState(false);
+  const [deleting, setDeleting] = useState<ImageSetInfo | null>(null);
 
   return (
     <div className="flex w-52 shrink-0 flex-col gap-1 border-r pr-3">
@@ -42,8 +38,7 @@ export default function SetList() {
                 title="删除图片集(仅删索引)"
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (confirm(`删除图片集「${s.name}」?图片本体保留在所有图片集中。`))
-                    removeSet(s.id);
+                  setDeleting(s);
                 }}
               >
                 <Trash2 className="size-3.5" />
@@ -52,18 +47,31 @@ export default function SetList() {
           </div>
         ))}
       </div>
-      <div className="flex gap-1 border-t pt-2">
-        <input
-          className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm outline-none focus:ring-1 focus:ring-ring"
-          placeholder="新建图片集"
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submit()}
-        />
-        <Button size="icon" variant="outline" className="size-8 shrink-0" onClick={submit}>
+      <div className="border-t pt-2">
+        <Button variant="outline" className="w-full" onClick={() => setCreateOpen(true)}>
           <Plus className="size-4" />
+          新建图片集
         </Button>
       </div>
+      {createOpen && (
+        <InputDialog
+          title="新建图片集"
+          desc="创建空图片集,之后导入 PNG"
+          placeholder="图片集名称"
+          submitText="创建"
+          onSubmit={create}
+          onClose={() => setCreateOpen(false)}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={`删除图片集「${deleting.name}」`}
+          desc="仅删除索引,图片本体保留在所有图片集中。"
+          confirmText="删除"
+          onConfirm={() => removeSet(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </div>
   );
 }

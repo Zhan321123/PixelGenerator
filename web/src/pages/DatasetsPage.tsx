@@ -1,4 +1,5 @@
 import { gcImages, importBatch } from "@/api/datasets";
+import Dialog, { ConfirmDialog } from "@/components/common/Dialog";
 import CleanDialog from "@/components/datasets/CleanDialog";
 import ImageGrid from "@/components/datasets/ImageGrid";
 import SetList from "@/components/datasets/SetList";
@@ -60,6 +61,8 @@ export default function DatasetsPage() {
   const { sets, currentId, currentSet, loadSets, refresh } = useDatasetsStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [cleanOpen, setCleanOpen] = useState(false);
+  const [gcOpen, setGcOpen] = useState(false);
+  const [failedList, setFailedList] = useState<string[] | null>(null);
   const [dragging, setDragging] = useState(false);
   const [importing, setImporting] = useState<ImportProgress | null>(null);
   const dragDepth = useRef(0);
@@ -94,8 +97,7 @@ export default function DatasetsPage() {
         setImporting(null);
         await loadSets();
         refresh();
-        if (failed.length > 0)
-          alert(`${failed.length} 张无法解码已跳过:\n${failed.slice(0, 10).join("\n")}`);
+        if (failed.length > 0) setFailedList(failed);
       }
     },
     [currentId, loadSets, refresh]
@@ -174,9 +176,7 @@ export default function DatasetsPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  if (confirm("清理未被任何图片集/训练集引用的图片?文件将被删除。")) gcImages();
-                }}
+                onClick={() => setGcOpen(true)}
               >
                 <Recycle className="size-4" />
                 清理未引用
@@ -226,6 +226,39 @@ export default function DatasetsPage() {
 
       {cleanOpen && currentId != null && (
         <CleanDialog setId={currentId} onClose={() => setCleanOpen(false)} />
+      )}
+      {gcOpen && (
+        <ConfirmDialog
+          title="清理未引用图片"
+          desc="清理未被任何图片集/训练集引用的图片?文件将被删除。"
+          confirmText="清理"
+          onConfirm={async () => {
+            await gcImages();
+          }}
+          onClose={() => setGcOpen(false)}
+        />
+      )}
+      {failedList && (
+        <Dialog
+          title="部分图片无法解码"
+          desc={`${failedList.length} 张已跳过`}
+          closeOnOverlay
+          onClose={() => setFailedList(null)}
+        >
+          <div className="max-h-40 overflow-auto rounded-md border px-2 py-1.5 text-xs text-muted-foreground">
+            {failedList.slice(0, 10).map((f, i) => (
+              <div key={i} className="truncate">
+                {f}
+              </div>
+            ))}
+            {failedList.length > 10 && <div>…共 {failedList.length} 张</div>}
+          </div>
+          <div className="mt-2 flex justify-end">
+            <Button variant="outline" onClick={() => setFailedList(null)}>
+              知道了
+            </Button>
+          </div>
+        </Dialog>
       )}
     </div>
   );
